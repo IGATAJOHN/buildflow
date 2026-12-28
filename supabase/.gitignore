@@ -1,0 +1,5 @@
+# Supabase CLI local state
+.temp
+.branches
+.env
+functions/.env

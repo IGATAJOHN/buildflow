@@ -1,0 +1,158 @@
+// Frontend domain types. These mirror the Supabase tables (sites, pages, sections)
+// and the Edge Function contracts in supabase/functions/_shared/types.ts.
+
+export type SiteStatus = 'draft' | 'published';
+
+export type ThemePreset = 'evergreen' | 'harbor' | 'sunrise' | 'slate';
+export type ThemeAccent = 'citrus' | 'coral' | 'sage' | 'sky';
+
+export interface SiteTheme {
+  preset: ThemePreset;
+  accent: ThemeAccent;
+}
+
+export interface SiteSummary {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  status: SiteStatus;
+  theme: SiteTheme;
+  updatedAt: string;
+  publishedAt: string | null;
+}
+
+export type SectionKind = 'hero' | 'services' | 'contact' | 'text';
+
+export interface ServicesData {
+  items: string[];
+}
+
+export interface ContactData {
+  address: string;
+  phone: string;
+  email?: string;
+}
+
+export interface Section {
+  id: string;
+  pageId: string;
+  kind: SectionKind;
+  heading: string;
+  body: string;
+  position: number;
+  visible: boolean;
+  data: Partial<ServicesData & ContactData>;
+}
+
+export interface Page {
+  id: string;
+  siteId: string;
+  title: string;
+  path: string;
+  position: number;
+  isHome: boolean;
+  sections: Section[];
+}
+
+export interface SiteContent {
+  site: SiteSummary;
+  pages: Page[];
+}
+
+export interface CreateSiteInput {
+  name: string;
+  slug: string;
+}
+
+export interface UpdateSiteInput {
+  name?: string;
+  description?: string;
+  theme?: SiteTheme;
+}
+
+export interface UpdateSectionInput {
+  heading?: string;
+  body?: string;
+  visible?: boolean;
+  data?: Section['data'];
+}
+
+export interface CreatePageInput {
+  title: string;
+}
+
+export interface PublishResult {
+  siteId: string;
+  slug: string;
+  status: SiteStatus;
+  publishedAt: string | null;
+}
+
+export interface PublishCheck {
+  // Same ids as supabase/functions/_shared/publishing.ts runPublishChecks.
+  id: 'site-name' | 'home-page' | 'home-content' | 'slug-format';
+  label: string;
+  value: string;
+  requirement: string;
+  passed: boolean;
+}
+
+export interface PublicSection {
+  kind: SectionKind;
+  heading: string;
+  body: string;
+  data: Section['data'];
+}
+
+export interface PublicPage {
+  title: string;
+  path: string;
+  isHome: boolean;
+  sections: PublicSection[];
+}
+
+export interface PublicSite {
+  name: string;
+  theme: SiteTheme;
+  pages: PublicPage[];
+  publishedAt: string;
+}
+
+export type ActivityKind = 'created' | 'edited' | 'published' | 'unpublished';
+
+export interface ActivityEvent {
+  id: string;
+  siteId: string;
+  siteName: string;
+  kind: ActivityKind;
+  at: string;
+}
+
+export interface OwnerProfile {
+  id: string;
+  name: string;
+  email: string;
+  emailVerified: boolean;
+  emailUpdates: boolean;
+}
+
+export interface UpdateProfileInput {
+  name?: string;
+  email?: string;
+  emailUpdates?: boolean;
+}
+
+export interface Credentials {
+  email: string;
+  password: string;
+}
+
+export interface CreateAccountInput extends Credentials {
+  name: string;
+}
+
+export interface AuthSession {
+  user: OwnerProfile;
+  requiresEmailVerification?: boolean;
+}

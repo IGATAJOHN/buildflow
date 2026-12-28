@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+.env
+.env.local
+.env.*.local
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+.azure/.preview-temp/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+*.log

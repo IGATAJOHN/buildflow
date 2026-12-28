@@ -1,0 +1,382 @@
+import { FunctionsHttpError } from '@supabase/supabase-js';
+import type { ApiClient } from './types';
+import { ApiError, type ApiErrorCode } from './errors';
+import { getSupabaseClient } from '../lib/supabase/client';
+import type { Database } from '../lib/supabase/database';
+import { isValidSlug } from '../lib/slug';
+import type {
+  ActivityEvent,
+  AuthSession,
+  OwnerProfile,
+  Page,
+  PublicSite,
+  Section,
+  SiteContent,
+  SiteSummary,
+} from '../types/domain';
+
+type SiteRow = Database['public']['Tables']['sites']['Row'];
+type PageRow = Database['public']['Tables']['pages']['Row'];
+type SectionRow = Database['public']['Tables']['sections']['Row'];
+type BackendError = { message?: string; code?: string; status?: number; details?: unknown };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function mapError(error: BackendError): ApiError {
+  const message = error.message || 'The request could not be completed.';
+  const code: ApiErrorCode =
+    error.code === '23505' || error.status === 409 || (error.status === 422 && /already|registered/i.test(message))
+      ? 'CONFLICT'
+      : error.status === 401
+        ? 'UNAUTHORIZED'
+        : error.status === 403 || error.code === '42501'
+          ? 'FORBIDDEN'
+          : error.status === 404 || error.code === 'PGRST116'
+            ? 'NOT_FOUND'
+            : error.status && error.status >= 400 && error.status < 500
+              ? 'VALIDATION_FAILED'
+              : 'INTERNAL_ERROR';
+  const details = isRecord(error.details) ? error.details : undefined;
+  return new ApiError(code, message, details);
+}
+
+function mapSite(row: SiteRow): SiteSummary {
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    description: row.description,
+    status: row.status,
+    theme: row.theme,
+    updatedAt: row.updated_at,
+    publishedAt: row.published_at,
+  };
+}
+
+function mapSection(row: SectionRow): Section {
+  return {
+    id: row.id,
+    pageId: row.page_id,
+    kind: row.kind,
+    heading: row.heading,
+    body: row.body,
+    position: row.position,
+    visible: row.visible,
+    data: row.data,
+  };
+}
+
+function mapPage(row: PageRow, sections: Section[]): Page {
+  return {
+    id: row.id,
+    siteId: row.site_id,
+    title: row.title,
+    path: row.path,
+    position: row.position,
+    isHome: row.is_home,
+    sections,
+  };
+}
+
+function profileFromUser(user: {
+  id: string;
+  email?: string;
+  email_confirmed_at?: string;
+  user_metadata: Record<string, unknown>;
+}): OwnerProfile {
+  const pendingEmail = user.user_metadata.pending_email;
+  return {
+    id: user.id,
+    name: typeof user.user_metadata.name === 'string' ? user.user_metadata.name : user.email?.split('@')[0] ?? '',
+    email: typeof pendingEmail === 'string' && pendingEmail !== user.email ? pendingEmail : user.email ?? '',
+    emailVerified: Boolean(user.email_confirmed_at) && !(typeof pendingEmail === 'string' && pendingEmail !== user.email),
+    emailUpdates: typeof user.user_metadata.email_updates === 'boolean' ? user.user_metadata.email_updates : true,
+  };
+}
+
+function parseSectionData(value: Record<string, unknown>, kind: Section['kind']): Section['data'] {
+  if (kind === 'services') {
+    if (!Array.isArray(value.items) || !value.items.every((item) => typeof item === 'string')) {
+      throw new ApiError('INTERNAL_ERROR', 'The public site response was invalid.');
+    }
+    return { items: value.items };
+  }
+  if (kind === 'contact') {
+    if (
+      typeof value.address !== 'string' ||
+      typeof value.phone !== 'string' ||
+      (value.email !== undefined && typeof value.email !== 'string')
+    ) {
+      throw new ApiError('INTERNAL_ERROR', 'The public site response was invalid.');
+    }
+    return { address: value.address, phone: value.phone, ...(typeof value.email === 'string' ? { email: value.email } : {}) };
+  }
+  return {};
+}
+
+function parsePublicSite(value: unknown): PublicSite {
+  if (!isRecord(value) || typeof value.name !== 'string' || typeof value.publishedAt !== 'string') {
+    throw new ApiError('INTERNAL_ERROR', 'The public site response was invalid.');
+  }
+  const theme = value.theme;
+  const pages = value.pages;
+  if (
+    !isRecord(theme) ||
+    !['evergreen', 'harbor', 'sunrise', 'slate'].includes(String(theme.preset)) ||
+    !['citrus', 'coral', 'sage', 'sky'].includes(String(theme.accent)) ||
+    !Array.isArray(pages)
+  ) {
+    throw new ApiError('INTERNAL_ERROR', 'The public site response was invalid.');
+  }
+
+  const mappedPages = pages.map((page): PublicSite['pages'][number] => {
+    if (!isRecord(page) || typeof page.title !== 'string' || typeof page.path !== 'string' || typeof page.isHome !== 'boolean' || !Array.isArray(page.sections)) {
+      throw new ApiError('INTERNAL_ERROR', 'The public site response was invalid.');
+    }
+    const sections = page.sections.map((section): PublicSite['pages'][number]['sections'][number] => {
+      if (
+        !isRecord(section) ||
+        !['hero', 'services', 'contact', 'text'].includes(String(section.kind)) ||
+        typeof section.heading !== 'string' ||
+        typeof section.body !== 'string' ||
+        !isRecord(section.data)
+      ) {
+        throw new ApiError('INTERNAL_ERROR', 'The public site response was invalid.');
+      }
+      const kind = section.kind as Section['kind'];
+      return { kind, heading: section.heading, body: section.body, data: parseSectionData(section.data, kind) };
+    });
+    return { title: page.title, path: page.path, isHome: page.isHome, sections };
+  });
+
+  return {
+    name: value.name,
+    theme: {
+      preset: theme.preset as SiteSummary['theme']['preset'],
+      accent: theme.accent as SiteSummary['theme']['accent'],
+    },
+    pages: mappedPages,
+    publishedAt: value.publishedAt,
+  };
+}
+
+async function throwFunctionError(error: Error): Promise<never> {
+  if (error instanceof FunctionsHttpError && error.context instanceof Response) {
+    const response = error.context;
+    const body: unknown = await response.clone().json().catch(() => undefined);
+    if (isRecord(body) && isRecord(body.error)) {
+      const payload = body.error;
+      const details = isRecord(payload.details) ? payload.details : undefined;
+      const validCode =
+        typeof payload.code === 'string' &&
+        ['UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND', 'VALIDATION_FAILED', 'CONFLICT', 'NETWORK_ERROR', 'INTERNAL_ERROR'].includes(payload.code);
+      throw new ApiError(
+        validCode ? payload.code as ApiErrorCode : mapError({ status: response.status }).code,
+        typeof payload.message === 'string' ? payload.message : error.message,
+        details,
+      );
+    }
+    throw mapError({ status: response.status, message: error.message });
+  }
+  throw new ApiError('NETWORK_ERROR', 'The request could not reach the publishing service.');
+}
+
+async function publicSiteRequest(slug: string): Promise<PublicSite> {
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  const url = (import.meta.env.VITE_SUPABASE_URL || window.location.origin).replace(/\/+$/, '');
+  if (!key) throw new ApiError('INTERNAL_ERROR', 'Supabase is not configured.');
+
+  let response: Response;
+  try {
+    response = await fetch(`${url}/functions/v1/public-site?slug=${encodeURIComponent(slug)}`, {
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+      },
+    });
+  } catch {
+    throw new ApiError('NETWORK_ERROR', 'This site is temporarily unavailable.');
+  }
+  const body: unknown = await response.json().catch(() => undefined);
+  if (!response.ok) {
+    const payload = isRecord(body) && isRecord(body.error) ? body.error : undefined;
+    const errorCode = payload?.code;
+    const validCode =
+      typeof errorCode === 'string' &&
+      ['UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND', 'VALIDATION_FAILED', 'CONFLICT', 'NETWORK_ERROR', 'INTERNAL_ERROR'].includes(errorCode);
+    const code = validCode ? errorCode as ApiErrorCode : mapError({ status: response.status }).code;
+    throw new ApiError(code, typeof payload?.message === 'string' ? payload.message : 'This site is temporarily unavailable.');
+  }
+  return parsePublicSite(body);
+}
+
+export const supabaseClient: ApiClient = {
+  async getCurrentUser() {
+    const { data, error } = await getSupabaseClient().auth.getUser();
+    if (error?.status === 401) return null;
+    if (error) throw mapError(error);
+    return data.user ? profileFromUser(data.user) : null;
+  },
+
+  async signIn({ email, password }): Promise<AuthSession> {
+    const { data, error } = await getSupabaseClient().auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+    if (error) throw mapError(error);
+    if (!data.user) throw new ApiError('UNAUTHORIZED', 'That email and password combination is not recognized.');
+    return { user: profileFromUser(data.user) };
+  },
+
+  async createAccount({ name, email, password }): Promise<AuthSession> {
+    const { data, error } = await getSupabaseClient().auth.signUp({
+      email: email.trim().toLowerCase(),
+      password,
+      options: { data: { name: name.trim(), email_updates: true } },
+    });
+    if (error) throw mapError(error);
+    if (!data.user) throw new ApiError('INTERNAL_ERROR', 'The account could not be created.');
+    if (data.user.identities?.length === 0) {
+      throw new ApiError('CONFLICT', 'An account with this email already exists. Sign in instead.');
+    }
+    return { user: profileFromUser(data.user), requiresEmailVerification: !data.session };
+  },
+
+  async signOut() {
+    const { error } = await getSupabaseClient().auth.signOut();
+    if (error) throw mapError(error);
+  },
+
+  async updateProfile(input) {
+    const supabase = getSupabaseClient();
+    const { data: current, error: currentError } = await supabase.auth.getUser();
+    if (currentError) throw mapError(currentError);
+    const metadata = { ...current.user.user_metadata };
+    if (input.name !== undefined) metadata.name = input.name.trim();
+    if (input.emailUpdates !== undefined) metadata.email_updates = input.emailUpdates;
+    const update: { data: Record<string, unknown>; email?: string } = { data: metadata };
+    if (input.email !== undefined && input.email.trim().toLowerCase() !== current.user.email) {
+      const email = input.email.trim().toLowerCase();
+      metadata.pending_email = email;
+      update.email = email;
+    }
+    const { data, error } = await supabase.auth.updateUser(update);
+    if (error) throw mapError(error);
+    if (!data.user) throw new ApiError('UNAUTHORIZED', 'Sign in to update your profile.');
+    return profileFromUser(data.user);
+  },
+
+  async listSites() {
+    const { data, error } = await getSupabaseClient().from('sites').select('*').order('updated_at', { ascending: false });
+    if (error) throw mapError(error);
+    return data.map(mapSite);
+  },
+
+  async createSite({ name, slug }) {
+    if (!name.trim()) throw new ApiError('VALIDATION_FAILED', 'Give your site a name.');
+    if (!isValidSlug(slug)) throw new ApiError('VALIDATION_FAILED', 'Use lowercase letters, numbers, and single hyphens for the address.');
+    const { data, error } = await getSupabaseClient()
+      .rpc('create_site_with_home', { p_name: name.trim(), p_slug: slug })
+      .single();
+    if (error) throw mapError(error);
+    return mapSite(data);
+  },
+
+  async updateSite(siteId, input) {
+    if (input.name !== undefined && !input.name.trim()) throw new ApiError('VALIDATION_FAILED', 'Give your site a name.');
+    const patch = {
+      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(input.description !== undefined ? { description: input.description } : {}),
+      ...(input.theme !== undefined ? { theme: input.theme } : {}),
+    };
+    const { data, error } = await getSupabaseClient().from('sites').update(patch).eq('id', siteId).select('*').single();
+    if (error) throw mapError(error);
+    return mapSite(data);
+  },
+
+  async getSiteContent(siteId): Promise<SiteContent> {
+    const supabase = getSupabaseClient();
+    const [siteResult, pagesResult] = await Promise.all([
+      supabase.from('sites').select('*').eq('id', siteId).single(),
+      supabase.from('pages').select('*').eq('site_id', siteId).order('position', { ascending: true }),
+    ]);
+    if (siteResult.error) throw mapError(siteResult.error);
+    if (pagesResult.error) throw mapError(pagesResult.error);
+    const pageRows = pagesResult.data;
+    const pageIds = pageRows.map((page) => page.id);
+    let sectionRows: SectionRow[] = [];
+    if (pageIds.length > 0) {
+      const { data, error } = await supabase.from('sections').select('*').in('page_id', pageIds).order('position', { ascending: true });
+      if (error) throw mapError(error);
+      sectionRows = data;
+    }
+    const pages = pageRows.map((page) =>
+      mapPage(page, sectionRows.filter((section) => section.page_id === page.id).map(mapSection)),
+    );
+    return { site: mapSite(siteResult.data), pages };
+  },
+
+  async listActivity(siteId) {
+    const { data, error } = await getSupabaseClient().from('sites').select('*').order('updated_at', { ascending: false });
+    if (error) throw mapError(error);
+    const events: ActivityEvent[] = [];
+    for (const row of data) {
+      if (siteId !== undefined && row.id !== siteId) continue;
+      events.push({ id: `${row.id}:created`, siteId: row.id, siteName: row.name, kind: 'created', at: row.created_at });
+      if (row.published_at) {
+        events.push({ id: `${row.id}:published`, siteId: row.id, siteName: row.name, kind: 'published', at: row.published_at });
+      }
+      if (row.updated_at > row.created_at && (!row.published_at || row.updated_at > row.published_at)) {
+        events.push({ id: `${row.id}:edited`, siteId: row.id, siteName: row.name, kind: 'edited', at: row.updated_at });
+      }
+    }
+    return events.sort((left, right) => right.at.localeCompare(left.at)).slice(0, 8);
+  },
+
+  async updateSection(sectionId, input) {
+    const { data, error } = await getSupabaseClient()
+      .rpc('update_section_and_touch', {
+        p_section_id: sectionId,
+        p_heading: input.heading ?? null,
+        p_body: input.body ?? null,
+        p_visible: input.visible ?? null,
+        p_data: input.data ?? null,
+      })
+      .single();
+    if (error) throw mapError(error);
+    return mapSection(data);
+  },
+
+  async createPage(siteId, { title }) {
+    const trimmed = title.trim();
+    if (!trimmed) throw new ApiError('VALIDATION_FAILED', 'Give the page a title.');
+    const path = trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'page';
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase
+      .rpc('create_page_with_default_section', { p_site_id: siteId, p_title: trimmed, p_path: path })
+      .single();
+    if (error) throw mapError(error);
+    const { data: sections, error: sectionError } = await supabase.from('sections').select('*').eq('page_id', data.id).order('position');
+    if (sectionError) throw mapError(sectionError);
+    return mapPage(data, sections.map(mapSection));
+  },
+
+  async publishSite(siteId, publish) {
+    const { data, error } = await getSupabaseClient().functions.invoke<unknown>('publish-site', {
+      body: { siteId, publish },
+    });
+    if (error) return throwFunctionError(error);
+    if (!isRecord(data) || typeof data.siteId !== 'string' || typeof data.slug !== 'string') {
+      throw new ApiError('INTERNAL_ERROR', 'The publish response was invalid.');
+    }
+    return {
+      siteId: data.siteId,
+      slug: data.slug,
+      status: data.status === 'published' ? 'published' : 'draft',
+      publishedAt: typeof data.publishedAt === 'string' ? data.publishedAt : null,
+    };
+  },
+
+  async getPublicSite(slug) {
+    return publicSiteRequest(slug);
+  },
+};
