@@ -2,7 +2,7 @@ import { ApiError } from '../api/errors';
 import type { ApiClient } from '../api/types';
 import { allChecksPassed, runPublishChecks } from '../lib/publishChecks';
 import { isValidSlug } from '../lib/slug';
-import type { ActivityEvent, ActivityKind, OwnerProfile, Page, PublicSite, SiteSummary } from '../types/domain';
+import type { ActivityEvent, ActivityKind, OwnerProfile, Page, PublicSite, Section, SiteSummary } from '../types/domain';
 
 type TestDataState = 'data' | 'empty' | 'error';
 const northlineId = '1a6b9c3e-5d21-4f8a-b7e0-2c4d6e8f0a11';
@@ -261,6 +261,40 @@ function createTestClient(): ApiClient {
         record(site, 'edited');
       }
       return clone(section);
+    },
+    async createSection(pageId, kind) {
+      if (state === 'error') unavailable();
+      requireUser();
+      const page = testPages.find((item) => item.id === pageId);
+      if (!page) throw new ApiError('NOT_FOUND', 'This page no longer exists.');
+      if (kind === 'hero' && page.sections.some((item) => item.kind === 'hero')) {
+        throw new ApiError('CONFLICT', 'This page already has a hero section.');
+      }
+      const positions = page.sections.map((item) => item.position);
+      const section: Section = {
+        id: crypto.randomUUID(), pageId, kind, body: '', visible: true,
+        heading: { hero: 'Welcome', services: 'Our services', contact: 'Get in touch', text: 'New section' }[kind],
+        position: positions.length === 0 ? 0 : kind === 'hero' ? Math.min(...positions) - 1 : Math.max(...positions) + 1,
+        data: kind === 'services' ? { items: [] } : kind === 'contact' ? { address: '', phone: '' } : {},
+      };
+      page.sections.push(section);
+      page.sections.sort((a, b) => a.position - b.position);
+      return clone(section);
+    },
+    async deleteSection(sectionId) {
+      if (state === 'error') unavailable();
+      requireUser();
+      for (const page of testPages) page.sections = page.sections.filter((item) => item.id !== sectionId);
+    },
+    async reorderSections(pageId, sectionIds) {
+      if (state === 'error') unavailable();
+      requireUser();
+      const page = testPages.find((item) => item.id === pageId);
+      if (!page || page.sections.length !== sectionIds.length || !page.sections.every((item) => sectionIds.includes(item.id))) {
+        throw new ApiError('INTERNAL_ERROR', 'The sections on this page have changed. Reload the page and try again.');
+      }
+      for (const section of page.sections) section.position = sectionIds.indexOf(section.id);
+      page.sections.sort((a, b) => a.position - b.position);
     },
     async createPage(siteId, { title }) {
       requireUser();

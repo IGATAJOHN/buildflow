@@ -49,6 +49,7 @@ import { rememberSite } from '../../components/activeSite';
 import { EmptyState, ErrorState, LoadingCards } from '../../components/states';
 import { formatDateTime } from '../../lib/format';
 import { allChecksPassed, runPublishChecks } from '../../lib/publishChecks';
+import { toPublicPages } from '../../lib/publicPages';
 import { useAsync } from '../../lib/useAsync';
 import type { ActivityKind, PublishCheck } from '../../types/domain';
 
@@ -88,6 +89,7 @@ export function PublishPage() {
   const content = useAsync(() => api.getSiteContent(siteId), [siteId]);
   const activity = useAsync(() => api.listActivity(siteId), [siteId]);
   const [tab, setTab] = useState<PublishTab>('preview');
+  const [previewPath, setPreviewPath] = useState<string>();
   const [busy, setBusy] = useState<'publish' | 'unpublish'>();
   const [confirmUnpublish, setConfirmUnpublish] = useState(false);
   const [result, setResult] = useState<{ intent: 'success' | 'error'; title: string; text: string }>();
@@ -117,7 +119,8 @@ export function PublishPage() {
   }
 
   const { site, pages } = content.state.data;
-  const home = pages.find((p) => p.isHome);
+  const publicPages = toPublicPages(pages);
+  const previewed = publicPages.find((p) => p.path === previewPath) ?? publicPages.find((p) => p.isHome);
   const ready = allChecksPassed(checks);
   const isPublished = site.status === 'published';
 
@@ -216,8 +219,8 @@ export function PublishPage() {
             <SitePreview
               name={site.name}
               theme={site.theme}
-              sections={(home?.sections ?? []).filter((s) => s.visible)}
-              pageTitles={pages.map((p) => p.title)}
+              sections={previewed?.sections ?? []}
+              nav={{ pages: publicPages, currentPath: previewed?.path ?? '', onSelect: (p) => setPreviewPath(p.path) }}
             />
             <Caption1 className={styles.muted}>
               {isPublished && site.publishedAt ? `Live since ${formatDateTime(site.publishedAt)}` : 'Not visible to the public yet'}

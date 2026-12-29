@@ -23,7 +23,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/create-account" element={<CreateAccountPage />} />
-      <Route path="/s/:slug" element={<PublicSitePage />} />
+      <Route path="/s/:slug/:pagePath?" element={<PublicSitePage />} />
       <Route
         element={
           <RequireAuth>

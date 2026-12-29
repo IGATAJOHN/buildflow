@@ -98,20 +98,24 @@ function profileFromUser(user: {
 
 function parseSectionData(value: Record<string, unknown>, kind: Section['kind']): Section['data'] {
   if (kind === 'services') {
-    if (!Array.isArray(value.items) || !value.items.every((item) => typeof item === 'string')) {
+    const items = value.items ?? [];
+    if (!Array.isArray(items) || !items.every((item) => typeof item === 'string')) {
       throw new ApiError('INTERNAL_ERROR', 'The public site response was invalid.');
     }
-    return { items: value.items };
+    return { items };
   }
   if (kind === 'contact') {
+    // Owners can publish a contact section before filling in every field.
+    const address = value.address ?? '';
+    const phone = value.phone ?? '';
     if (
-      typeof value.address !== 'string' ||
-      typeof value.phone !== 'string' ||
+      typeof address !== 'string' ||
+      typeof phone !== 'string' ||
       (value.email !== undefined && typeof value.email !== 'string')
     ) {
       throw new ApiError('INTERNAL_ERROR', 'The public site response was invalid.');
     }
-    return { address: value.address, phone: value.phone, ...(typeof value.email === 'string' ? { email: value.email } : {}) };
+    return { address, phone, ...(typeof value.email === 'string' ? { email: value.email } : {}) };
   }
   return {};
 }
@@ -277,6 +281,7 @@ export const supabaseClient: ApiClient = {
     const { data, error } = await getSupabaseClient()
       .rpc('create_site_with_home', { p_name: name.trim(), p_slug: slug })
       .single();
+    if (error?.code === '23505') throw new ApiError('CONFLICT', `The address "${slug}" is already taken. Try another.`);
     if (error) throw mapError(error);
     return mapSite(data);
   },
@@ -346,6 +351,23 @@ export const supabaseClient: ApiClient = {
     return mapSection(data);
   },
 
+  async createSection(pageId, kind) {
+    const { data, error } = await getSupabaseClient().rpc('create_section', { p_page_id: pageId, p_kind: kind }).single();
+    if (error?.code === '23505') throw new ApiError('CONFLICT', 'This page already has a hero section.');
+    if (error) throw mapError(error);
+    return mapSection(data);
+  },
+
+  async deleteSection(sectionId) {
+    const { error } = await getSupabaseClient().rpc('delete_section', { p_section_id: sectionId });
+    if (error) throw mapError(error);
+  },
+
+  async reorderSections(pageId, sectionIds) {
+    const { error } = await getSupabaseClient().rpc('reorder_sections', { p_page_id: pageId, p_section_ids: sectionIds });
+    if (error) throw mapError(error);
+  },
+
   async createPage(siteId, { title }) {
     const trimmed = title.trim();
     if (!trimmed) throw new ApiError('VALIDATION_FAILED', 'Give the page a title.');
@@ -354,6 +376,7 @@ export const supabaseClient: ApiClient = {
     const { data, error } = await supabase
       .rpc('create_page_with_default_section', { p_site_id: siteId, p_title: trimmed, p_path: path })
       .single();
+    if (error?.code === '23505') throw new ApiError('CONFLICT', `A page at "/${path}" already exists.`);
     if (error) throw mapError(error);
     const { data: sections, error: sectionError } = await supabase.from('sections').select('*').eq('page_id', data.id).order('position');
     if (sectionError) throw mapError(sectionError);

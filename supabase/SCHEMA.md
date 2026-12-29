@@ -71,8 +71,17 @@ Migrations are **not** part of the scaffold; the integrate step creates them in
 | `visible`  | `boolean` | NOT NULL, default true                                         |
 | `data`     | `jsonb`   | NOT NULL, default `'{}'`                                       |
 
+At most one `hero` per page (partial unique index); it is always the first section.
+
 `data` per kind: `services` → `{ "items": string[] }`; `contact` →
 `{ "address": string, "phone": string, "email"?: string }`; `hero`/`text` → `{}`.
+
+## Functions (RPC, owner only)
+
+`create_site_with_home`, `create_page_with_default_section`, `update_section_and_touch`,
+`create_section(p_page_id, p_kind)`, `delete_section(p_section_id)` and
+`reorder_sections(p_page_id, p_section_ids)` run with the caller's rights, so RLS applies.
+`reorder_sections` needs every section id of the page, in the new order.
 
 ## Row Level Security (expected)
 

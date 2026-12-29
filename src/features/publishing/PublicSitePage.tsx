@@ -21,13 +21,22 @@ const useStyles = makeStyles({
 
 /** Visitor-facing rendering of a published site at its platform slug (reads only the published snapshot). */
 export function PublicSitePage() {
-  const { slug = '' } = useParams();
+  const { slug = '', pagePath } = useParams();
   const styles = useStyles();
   const site = useAsync(() => api.getPublicSite(slug), [slug]);
 
+  const pages = site.state.status === 'success' ? site.state.data.pages : [];
+  const page = pagePath ? pages.find((p) => p.path === pagePath) : pages.find((p) => p.isHome) ?? pages[0];
+  const siteName = site.state.data?.name;
+  const pageTitle = page && !page.isHome ? page.title : undefined;
+
   useEffect(() => {
-    if (site.state.status === 'success') document.title = site.state.data.name;
-  }, [site.state]);
+    if (siteName) document.title = pageTitle ? `${pageTitle} · ${siteName}` : siteName;
+  }, [siteName, pageTitle]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pagePath]);
 
   if (site.state.status === 'loading') {
     return (
@@ -60,9 +69,26 @@ export function PublicSitePage() {
     );
   }
 
-  const { name, theme, pages } = site.state.data;
-  const home = pages.find((p) => p.isHome) ?? pages[0];
+  const { name, theme } = site.state.data;
+  if (!page) {
+    return (
+      <div className={styles.center}>
+        <div className={styles.message}>
+          <GlobeErrorRegular className={styles.icon} />
+          <Title2 as="h1">This page doesn’t exist</Title2>
+          <Body1>{name} has no page at this address. It may have been renamed or removed.</Body1>
+          <RouterLink to={`/s/${slug}`}>Go to the {name} home page</RouterLink>
+        </div>
+      </div>
+    );
+  }
   return (
-    <SitePreview bare name={name} theme={theme} sections={home?.sections ?? []} pageTitles={pages.map((p) => p.title)} />
+    <SitePreview
+      bare
+      name={name}
+      theme={theme}
+      sections={page.sections}
+      nav={{ pages, currentPath: page.path, href: (p) => (p.isHome ? `/s/${slug}` : `/s/${slug}/${p.path}`) }}
+    />
   );
 }

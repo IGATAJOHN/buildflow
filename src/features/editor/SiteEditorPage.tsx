@@ -14,6 +14,7 @@ import {
   MessageBarTitle,
   Radio,
   RadioGroup,
+  Select,
   Spinner,
   Tab,
   TabList,
@@ -43,6 +44,7 @@ import {
 } from '@fluentui/react-icons';
 import { api } from '../../api';
 import { errorMessage } from '../../api/errors';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { PageHeader } from '../../components/PageHeader';
 import { SectionTitle } from '../../components/SectionTitle';
 import { SitePreview } from '../../components/SitePreview';
@@ -50,11 +52,15 @@ import { rememberSite } from '../../components/activeSite';
 import { EmptyState, ErrorState, LoadingCards } from '../../components/states';
 import { formatShortDate } from '../../lib/format';
 import { themeAccents, themePresets } from '../../lib/themePresets';
+import { toPublicPages } from '../../lib/publicPages';
 import { useAsync } from '../../lib/useAsync';
 import type { Page, Section, SectionKind, SiteTheme, ThemeAccent, ThemePreset } from '../../types/domain';
+import { AddSectionMenu, SectionActions } from './SectionActions';
 import { SectionEditor, headingValidation, normalizeSection } from './SectionEditor';
+import { KIND_HINT, KIND_LABEL } from './sectionKinds';
 import {
   applyDraft,
+  discardSection,
   editSection,
   emptyDraft,
   finishSaving,
@@ -86,31 +92,30 @@ const useStyles = makeStyles({
   swatch: { display: 'inline-block', width: '14px', height: '14px', borderRadius: '4px', marginRight: '8px', verticalAlign: 'middle' },
 });
 
-const KIND_LABEL: Record<SectionKind, string> = { hero: 'Hero', services: 'Services', contact: 'Contact', text: 'Text' };
-const KIND_HINT: Record<SectionKind, string> = {
-  hero: 'Introductory banner',
-  services: 'What you offer',
-  contact: 'How to reach you',
-  text: 'Free-form text',
-};
-
-type EditorTab = 'home' | 'pages' | 'theme';
+type EditorTab = 'content' | 'pages' | 'theme';
 
 export function SiteEditorPage() {
   const { siteId = '' } = useParams();
   const styles = useStyles();
   const navigate = useNavigate();
   const content = useAsync(() => api.getSiteContent(siteId), [siteId]);
-  const [tab, setTab] = useState<EditorTab>('home');
+  const [tab, setTab] = useState<EditorTab>('content');
   const [draft, setDraft] = useState<DraftState>(emptyDraft);
+  const [pageId, setPageId] = useState<string>();
   const [selectedId, setSelectedId] = useState<string>();
+  const [changing, setChanging] = useState(false);
+  const [changeError, setChangeError] = useState<string>();
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [saveError, setSaveError] = useState<string>();
 
   useEffect(() => {
     rememberSite(siteId);
     setDraft(emptyDraft);
+    setPageId(undefined);
     setSelectedId(undefined);
     setSaveError(undefined);
+    setChangeError(undefined);
+    setConfirmDelete(false);
   }, [siteId]);
 
   const dirtyIds = Object.keys(draft.edits);
@@ -127,15 +132,66 @@ export function SiteEditorPage() {
     () => (content.state.status === 'success' ? applyDraft(content.state.data.pages, draft) : []),
     [content.state, draft],
   );
-  const home = pages.find((p) => p.isHome);
-  const homeSections = home?.sections ?? [];
-  const selected = homeSections.find((s) => s.id === selectedId) ?? homeSections[0];
+  const page = pages.find((p) => p.id === pageId) ?? pages.find((p) => p.isHome) ?? pages[0];
+  const sections = page?.sections ?? [];
+  const selected = sections.find((s) => s.id === selectedId) ?? sections[0];
+
+  const openPage = (id: string) => {
+    setPageId(id);
+    setSelectedId(undefined);
+    setTab('content');
+  };
+
+  /** Adding, moving, and deleting sections save right away; text edits wait for "Save changes". */
+  const changeSections = async (change: () => Promise<void>) => {
+    setChanging(true);
+    setChangeError(undefined);
+    try {
+      await change();
+    } catch (err) {
+      setChangeError(errorMessage(err));
+    } finally {
+      setChanging(false);
+      setConfirmDelete(false);
+    }
+  };
+
+  const setPageSections = (id: string, update: (sections: Section[]) => Section[]) =>
+    content.setData((data) => ({
+      ...data,
+      pages: data.pages.map((p) => (p.id === id ? { ...p, sections: update(p.sections) } : p)),
+    }));
+
+  const addSection = (target: Page, kind: SectionKind) =>
+    changeSections(async () => {
+      const created = await api.createSection(target.id, kind);
+      setPageSections(target.id, (current) => [...current, created].sort((a, b) => a.position - b.position));
+      setSelectedId(created.id);
+    });
+
+  const reorder = (target: Page, ids: string[]) =>
+    changeSections(async () => {
+      await api.reorderSections(target.id, ids);
+      setPageSections(target.id, (current) =>
+        current.map((s) => ({ ...s, position: ids.indexOf(s.id) })).sort((a, b) => a.position - b.position),
+      );
+    });
+
+  const removeSection = (section: Section) =>
+    changeSections(async () => {
+      await api.deleteSection(section.id);
+      setPageSections(section.pageId, (current) => current.filter((s) => s.id !== section.id));
+      setDraft((d) => discardSection(d, section.id));
+      setSelectedId(undefined);
+    });
 
   const saveAll = async () => {
     const sent = dirtyIds.map((id) => draft.edits[id]);
     const blocked = sent.filter((s) => headingValidation(s.heading).state === 'error');
     if (blocked.length > 0) {
       setSaveError(`Add a heading to the ${KIND_LABEL[blocked[0].kind].toLowerCase()} section before saving.`);
+      openPage(blocked[0].pageId);
+      setSelectedId(blocked[0].id);
       return;
     }
     setSaveError(undefined);
@@ -191,6 +247,8 @@ export function SiteEditorPage() {
 
   const { site } = content.state.data;
   const saving = draft.saving.length > 0;
+  const locked = saving || changing;
+  const previewPages = toPublicPages(pages.map((p) => ({ ...p, sections: p.sections.map(normalizeSection) })));
 
   return (
     <>
@@ -205,7 +263,7 @@ export function SiteEditorPage() {
             <Button
               appearance="primary"
               icon={saving ? <Spinner size="tiny" /> : <SaveRegular />}
-              disabled={!hasUnsaved || saving}
+              disabled={!hasUnsaved || locked}
               onClick={() => void saveAll()}
             >
               {saving ? 'Saving…' : hasUnsaved ? `Save changes (${dirtyIds.length})` : 'All changes saved'}
@@ -221,16 +279,25 @@ export function SiteEditorPage() {
             {saveError}
           </MessageBarBody>
           <MessageBarActions>
-            <Button icon={<ArrowClockwiseRegular />} onClick={() => void saveAll()} disabled={saving}>
+            <Button icon={<ArrowClockwiseRegular />} onClick={() => void saveAll()} disabled={locked}>
               Retry
             </Button>
           </MessageBarActions>
         </MessageBar>
       )}
 
+      {changeError && (
+        <MessageBar intent="error" layout="multiline">
+          <MessageBarBody>
+            <MessageBarTitle>We couldn’t change this page’s sections</MessageBarTitle>
+            {changeError}
+          </MessageBarBody>
+        </MessageBar>
+      )}
+
       <TabList selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as EditorTab)}>
-        <Tab value="home" icon={<HomeRegular />}>
-          Home page
+        <Tab value="content" icon={<EditRegular />}>
+          Content
         </Tab>
         <Tab value="pages" icon={<DocumentMultipleRegular />}>
           Pages
@@ -240,17 +307,36 @@ export function SiteEditorPage() {
         </Tab>
       </TabList>
 
-      {tab === 'home' &&
-        (!home || homeSections.length === 0 ? (
-          <EmptyState icon={<DocumentAddRegular />} title="This site has no home page content yet">
-            Home page sections appear here once they are added to the site.
+      {tab === 'content' &&
+        (!page ? (
+          <EmptyState icon={<DocumentAddRegular />} title="This site has no pages yet">
+            Add a page from the Pages tab to start writing.
           </EmptyState>
         ) : (
           <div className={styles.split}>
             <section className={styles.column}>
-              <SectionTitle icon={<EditRegular />} title="Page sections" hint={`${homeSections.length} sections`} />
+              <Field label="Page">
+                <Select value={page.id} onChange={(_, d) => openPage(d.value)}>
+                  {pages.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title}
+                      {p.sections.some((s) => draft.edits[s.id]) ? ' (unsaved changes)' : ''}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <SectionTitle
+                icon={<EditRegular />}
+                title="Page sections"
+                hint={`${sections.length} ${sections.length === 1 ? 'section' : 'sections'}`}
+              />
+              {sections.length === 0 && (
+                <EmptyState icon={<DocumentAddRegular />} title="This page is empty">
+                  Add a section to give visitors something to read.
+                </EmptyState>
+              )}
               <div className={styles.sectionList} role="listbox" aria-label="Page sections">
-                {homeSections.map((section) => (
+                {sections.map((section) => (
                   <SectionRow
                     key={section.id}
                     section={section}
@@ -260,11 +346,23 @@ export function SiteEditorPage() {
                   />
                 ))}
               </div>
+              <div>
+                <AddSectionMenu sections={sections} disabled={locked} onAdd={(kind) => void addSection(page, kind)} />
+              </div>
               {selected && (
                 <Card className={styles.editorCard}>
                   <CardHeader
                     header={<Text weight="semibold">Edit {KIND_LABEL[selected.kind].toLowerCase()} section</Text>}
                     description={<Caption1 className={styles.meta}>{KIND_HINT[selected.kind]}</Caption1>}
+                    action={
+                      <SectionActions
+                        section={selected}
+                        sections={sections}
+                        disabled={locked}
+                        onReorder={(ids) => void reorder(page, ids)}
+                        onDelete={() => setConfirmDelete(true)}
+                      />
+                    }
                   />
                   <SectionEditor section={selected} onChange={(next) => setDraft((d) => editSection(d, next))} />
                 </Card>
@@ -279,8 +377,12 @@ export function SiteEditorPage() {
               <SitePreview
                 name={site.name}
                 theme={site.theme}
-                sections={homeSections.filter((s) => s.visible).map((s) => normalizeSection(s))}
-                pageTitles={pages.map((p) => p.title)}
+                sections={previewPages.find((p) => p.path === page.path)?.sections ?? []}
+                nav={{
+                  pages: previewPages,
+                  currentPath: page.path,
+                  onSelect: (target) => openPage(pages.find((p) => p.path === target.path)?.id ?? page.id),
+                }}
               />
               <Caption1 className={styles.meta}>
                 Theme: {themePresets[site.theme.preset].label} · Accent: {themeAccents[site.theme.accent].label} · Last saved:{' '}
@@ -293,6 +395,7 @@ export function SiteEditorPage() {
       {tab === 'pages' && (
         <PagesTab
           pages={pages}
+          onEdit={openPage}
           onCreate={async (title) => {
             const page = await api.createPage(site.id, { title });
             content.setData((data) => ({ ...data, pages: [...data.pages, page] }));
@@ -309,6 +412,18 @@ export function SiteEditorPage() {
           }}
         />
       )}
+
+      <ConfirmDialog
+        open={confirmDelete && selected !== undefined}
+        title={`Delete the ${selected ? KIND_LABEL[selected.kind].toLowerCase() : ''} section?`}
+        confirmLabel="Delete section"
+        busy={changing}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => selected && void removeSection(selected)}
+      >
+        <strong>{selected?.heading || 'Untitled'}</strong> and its content will be removed from your draft. This can’t be
+        undone. To keep it but take it off the site, hide it instead.
+      </ConfirmDialog>
     </>
   );
 }
@@ -376,7 +491,15 @@ function SectionRow({
   );
 }
 
-function PagesTab({ pages, onCreate }: { pages: Page[]; onCreate: (title: string) => Promise<void> }) {
+function PagesTab({
+  pages,
+  onEdit,
+  onCreate,
+}: {
+  pages: Page[];
+  onEdit: (pageId: string) => void;
+  onCreate: (title: string) => Promise<void>;
+}) {
   const styles = useStyles();
   const [title, setTitle] = useState('');
   const [error, setError] = useState<string>();
@@ -411,6 +534,7 @@ function PagesTab({ pages, onCreate }: { pages: Page[]; onCreate: (title: string
               <TableHeaderCell>Page</TableHeaderCell>
               <TableHeaderCell>Address</TableHeaderCell>
               <TableHeaderCell>Sections</TableHeaderCell>
+              <TableHeaderCell>Content</TableHeaderCell>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -421,6 +545,11 @@ function PagesTab({ pages, onCreate }: { pages: Page[]; onCreate: (title: string
                 </TableCell>
                 <TableCell>/{page.isHome ? '' : page.path}</TableCell>
                 <TableCell>{page.sections.length}</TableCell>
+                <TableCell>
+                  <Button size="small" icon={<EditRegular />} aria-label={`Edit ${page.title}`} onClick={() => onEdit(page.id)}>
+                    Edit
+                  </Button>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -526,6 +655,7 @@ function ThemeTab({ theme, onSave }: { theme: SiteTheme; onSave: (theme: SiteThe
           sections={[
             { kind: 'hero', heading: 'A welcoming headline', body: 'This is how your colors will look to visitors.', data: {} },
             { kind: 'services', heading: 'What you offer', body: '', data: { items: ['First service', 'Second service'] } },
+            { kind: 'contact', heading: 'How to find you', body: '', data: { address: 'Your address', phone: 'Your phone number' } },
           ]}
         />
       </Card>

@@ -10,6 +10,7 @@ import type {
   PublicSite,
   PublishResult,
   Section,
+  SectionKind,
   SiteContent,
   SiteSummary,
   UpdateProfileInput,
@@ -30,7 +31,7 @@ import type {
  *   publishSite    → POST /functions/v1/publish-site
  *   getPublicSite  → GET  /functions/v1/public-site?slug={slug}
  * Additional data the UI renders (PostgREST on pages/sections, Supabase Auth user):
- *   getSiteContent, updateSection, createPage, listActivity, getCurrentUser, updateProfile, signOut
+ *   getSiteContent, updateSection, createSection, deleteSection, reorderSections, createPage, listActivity, getCurrentUser, updateProfile, signOut
  */
 export interface ApiClient {
   // Auth
@@ -49,6 +50,11 @@ export interface ApiClient {
 
   // Draft content
   updateSection(sectionId: string, input: UpdateSectionInput): Promise<Section>;
+  /** Adds a section with starter content. A page can have one hero, which is always first. */
+  createSection(pageId: string, kind: SectionKind): Promise<Section>;
+  deleteSection(sectionId: string): Promise<void>;
+  /** `sectionIds` lists every section of the page in its new order. */
+  reorderSections(pageId: string, sectionIds: string[]): Promise<void>;
   createPage(siteId: string, input: CreatePageInput): Promise<Page>;
 
   // Publishing

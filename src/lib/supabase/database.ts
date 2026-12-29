@@ -76,6 +76,18 @@ export interface Database {
         };
         Returns: SectionRow[];
       };
+      create_section: {
+        Args: { p_page_id: string; p_kind: Section['kind'] };
+        Returns: SectionRow[];
+      };
+      delete_section: {
+        Args: { p_section_id: string };
+        Returns: undefined;
+      };
+      reorder_sections: {
+        Args: { p_page_id: string; p_section_ids: string[] };
+        Returns: undefined;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
