@@ -26,7 +26,7 @@ Migrations are **not** part of the scaffold; the integrate step creates them in
 | `published_snapshot` | `jsonb`       | NULL                                                                          |
 | `published_at`       | `timestamptz` | NULL                                                                          |
 | `created_at`         | `timestamptz` | NOT NULL, default `now()`                                                     |
-| `updated_at`         | `timestamptz` | NOT NULL, default `now()` (+ `BEFORE UPDATE` trigger setting `now()`)         |
+| `updated_at`         | `timestamptz` | NOT NULL, default `now()` (+ `BEFORE UPDATE` trigger setting `now()`, except when publishing or unpublishing) |
 
 `theme` shape: `{ preset: 'evergreen'|'harbor'|'sunrise'|'slate', accent: 'citrus'|'coral'|'sage'|'sky' }`.
 
