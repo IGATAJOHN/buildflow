@@ -24,7 +24,7 @@ type SectionRow = Database['public']['Tables']['sections']['Row'];
 const SITE_COLUMNS =
   'id, name, slug, description, status, theme, current_version_id, published_at, created_at, updated_at';
 const SERVER_ERROR_CODES = [
-  'UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND', 'VALIDATION_FAILED', 'CONFLICT', 'RATE_LIMITED', 'UNAVAILABLE',
+  'UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND', 'VALIDATION_FAILED', 'CONFLICT', 'RATE_LIMITED', 'NO_CREDITS', 'UNAVAILABLE',
   'NETWORK_ERROR', 'INTERNAL_ERROR',
 ];
 type BackendError = { message?: string; code?: string; status?: number; details?: unknown };
@@ -408,14 +408,16 @@ export const supabaseClient: ApiClient = {
 
   async getBuilder(siteId) {
     const supabase = getSupabaseClient();
-    const [site, messages, versions] = await Promise.all([
+    const [site, messages, versions, credits] = await Promise.all([
       supabase.from('sites').select(SITE_COLUMNS).eq('id', siteId).single(),
       supabase.from('chat_messages').select('*').eq('site_id', siteId).order('created_at', { ascending: false }).limit(200),
       supabase.from('site_versions').select('id, number, summary, created_at').eq('site_id', siteId).order('number', { ascending: false }).limit(100),
+      supabase.rpc('get_credits'),
     ]);
     if (site.error) throw mapError(site.error);
     if (messages.error) throw mapError(messages.error);
     if (versions.error) throw mapError(versions.error);
+    if (credits.error) throw mapError(credits.error);
     const versionId = site.data.current_version_id;
     return {
       site: mapSite(site.data),
@@ -423,6 +425,7 @@ export const supabaseClient: ApiClient = {
         .map((row) => ({ id: row.id, role: row.role, content: row.content, versionId: row.version_id, createdAt: row.created_at }))
         .reverse(),
       versions: versions.data.map((row) => ({ id: row.id, number: row.number, summary: row.summary, createdAt: row.created_at })),
+      credits: credits.data.balance,
       files: versionId ? await fetchVersionFiles(versionId) : null,
     };
   },
@@ -475,6 +478,50 @@ export const supabaseClient: ApiClient = {
   async restoreVersion(versionId) {
     const { error } = await getSupabaseClient().rpc('restore_version', { p_version_id: versionId });
     if (error) throw mapError(error);
+  },
+
+  async getBilling() {
+    const supabase = getSupabaseClient();
+    const [credits, packs, purchases] = await Promise.all([
+      supabase.rpc('get_credits'),
+      supabase.from('credit_packs').select('*').order('position'),
+      supabase.from('purchases').select('*').neq('status', 'pending').order('paid_at', { ascending: false }).limit(50),
+    ]);
+    if (credits.error) throw mapError(credits.error);
+    if (packs.error) throw mapError(packs.error);
+    if (purchases.error) throw mapError(purchases.error);
+    return {
+      balance: credits.data.balance,
+      freeCredits: credits.data.free,
+      packs: packs.data.map((row) => ({ id: row.id, name: row.name, credits: row.credits, priceKobo: row.price_kobo })),
+      purchases: purchases.data.map((row) => ({
+        id: row.id,
+        packName: row.pack_name,
+        credits: row.credits,
+        priceKobo: row.price_kobo,
+        paidAt: row.paid_at ?? row.created_at,
+        refunded: row.status === 'refunded',
+        isTest: row.is_test,
+      })),
+    };
+  },
+
+  async startCheckout(packId) {
+    const { data, error } = await getSupabaseClient().functions.invoke<unknown>('start-checkout', { body: { packId } });
+    if (error) return throwFunctionError(error);
+    if (!isRecord(data) || typeof data.url !== 'string' || !data.url.startsWith('https://')) {
+      throw new ApiError('INTERNAL_ERROR', 'The payment page could not be opened.');
+    }
+    return data.url;
+  },
+
+  async confirmPayment(reference) {
+    const { data, error } = await getSupabaseClient().functions.invoke<unknown>('confirm-payment', { body: { reference } });
+    if (error) return throwFunctionError(error);
+    if (!isRecord(data) || typeof data.paid !== 'boolean' || typeof data.credits !== 'number') {
+      throw new ApiError('INTERNAL_ERROR', 'The payment response was invalid.');
+    }
+    return { paid: data.paid, credits: data.credits };
   },
 
   async publishSite(siteId, publish) {

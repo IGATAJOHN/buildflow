@@ -16,7 +16,5 @@ Deno.serve(createHandler({
   model: apiKey ? createAnthropicModel(apiKey) : null,
   // Supabase stops functions after 150s on the Free plan and 400s on paid plans.
   deadlineMs: positiveInt(Deno.env.get('GENERATION_DEADLINE_SECONDS'), 125) * 1000,
-  ownerDailyLimit: positiveInt(Deno.env.get('DAILY_MESSAGES_PER_USER'), 10),
-  platformDailyLimit: positiveInt(Deno.env.get('DAILY_MESSAGES_TOTAL'), 100),
   runInBackground: (work) => edge?.waitUntil(work),
 }));

@@ -69,8 +69,6 @@ function setup(answers: Answer[], options: {
     model: options.noModel ? null : model,
     allowedOrigin: '*',
     deadlineMs: options.deadlineMs ?? 5000,
-    ownerDailyLimit: 10,
-    platformDailyLimit: 100,
     logger: logs.logger,
     runInBackground: (work) => background.push(work),
   });
@@ -174,7 +172,9 @@ Deno.test('generate-site: rejects before spending anything', async () => {
     [{}, post('owner-token', 'x'.repeat(4001)), 422, 'VALIDATION_FAILED'],
     [{ noModel: true }, post(), 503, 'UNAVAILABLE'],
     [{ started: { status: 'busy' } }, post(), 409, 'CONFLICT'],
-    [{ started: { status: 'limit' } }, post(), 429, 'RATE_LIMITED'],
+    [{ started: { status: 'no_credits' } }, post(), 402, 'NO_CREDITS'],
+    [{ started: { status: 'too_many_failures' } }, post(), 429, 'RATE_LIMITED'],
+    [{ started: { status: 'free_limit' } }, post(), 429, 'RATE_LIMITED'],
   ];
   for (const [options, req, status, code] of cases) {
     const { handler, prompts, finished } = setup([HOME], options);

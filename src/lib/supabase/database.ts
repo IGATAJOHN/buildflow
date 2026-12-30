@@ -35,6 +35,28 @@ type SectionRow = {
   data: Section['data'];
 };
 
+type CreditPackRow = {
+  id: string;
+  name: string;
+  credits: number;
+  price_kobo: number;
+  active: boolean;
+  position: number;
+};
+
+type PurchaseRow = {
+  id: string;
+  owner_id: string | null;
+  reference: string;
+  pack_name: string;
+  credits: number;
+  price_kobo: number;
+  status: 'pending' | 'paid' | 'refunded';
+  is_test: boolean;
+  created_at: string;
+  paid_at: string | null;
+};
+
 type SiteVersionRow = {
   id: string;
   site_id: string;
@@ -77,6 +99,8 @@ export interface Database {
       // Read-only for the browser; written by database functions.
       site_versions: { Row: SiteVersionRow; Insert: never; Update: never; Relationships: [] };
       chat_messages: { Row: ChatMessageRow; Insert: never; Update: never; Relationships: [] };
+      credit_packs: { Row: CreditPackRow; Insert: never; Update: never; Relationships: [] };
+      purchases: { Row: PurchaseRow; Insert: never; Update: never; Relationships: [] };
     };
     Views: Record<string, never>;
     Functions: {
@@ -97,6 +121,10 @@ export interface Database {
           p_data: Section['data'] | null;
         };
         Returns: SectionRow[];
+      };
+      get_credits: {
+        Args: Record<string, never>;
+        Returns: { balance: number; free: number };
       };
       restore_version: {
         Args: { p_version_id: string };

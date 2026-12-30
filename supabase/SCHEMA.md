@@ -120,6 +120,27 @@ doesn't reset the limits.
 | `input_tokens`, `output_tokens` | `integer`     | NOT NULL, default 0                                  |
 | `created_at`, `finished_at`     | `timestamptz` | `finished_at` is NULL while running                  |
 
+## `public.credit_packs`
+
+Packs on sale: `id` (text PK), `name`, `credits`, `price_kobo`, `active`, `position`.
+
+## `public.purchases`
+
+| Column       | Type          | Constraints / default                                                |
+| ------------ | ------------- | -------------------------------------------------------------------- |
+| `id`         | `uuid`        | PK, `default gen_random_uuid()`                                      |
+| `owner_id`   | `uuid`        | NULL, FK → `auth.users(id)` ON DELETE SET NULL (payment record stays) |
+| `reference`  | `text`        | NOT NULL, UNIQUE, default `'bf-' || gen_random_uuid()`; shared with Paystack |
+| `pack_name`, `credits`, `price_kobo` | | Copied from the pack when checkout starts             |
+| `status`     | `text`        | NOT NULL, default `'pending'`, CHECK in (`'pending'`, `'paid'`, `'refunded'`) |
+| `is_test`    | `boolean`     | NOT NULL, default false; paid in Paystack's test mode                |
+| `created_at`, `paid_at` | `timestamptz` | `paid_at` is NULL until paid                              |
+
+## `public.billing_settings`
+
+One row: `free_credits` (7), `daily_free_prompts` (100, across all accounts that never paid) and
+`daily_failed_prompts` (10 per account).
+
 ## Functions (RPC, owner only)
 
 `create_site_with_home`, `create_page_with_default_section`, `update_section_and_touch`,
@@ -130,10 +151,16 @@ doesn't reset the limits.
 `restore_version(p_version_id)` copies an earlier version to a new current one. It is
 `security definer`, because owners can't write versions directly, and checks ownership itself.
 
+`get_credits()` returns the caller's `{ balance, free }`.
+
 ## Functions (service role only)
 
 - `start_generation` reserves an AI request and stores the user's message. It returns `ok`, `busy`
-  (one request at a time per site) or `limit` (daily limits per owner and for the platform).
+  (one request at a time per site), `no_credits`, `too_many_failures` or `free_limit`.
+- `credit_balance` = `billing_settings.free_credits` + paid purchases − running and succeeded
+  generations, never below 0.
+- `complete_purchase` marks a pending purchase paid if the amount and currency are right. Repeat
+  calls change nothing.
 - `finish_generation` stores the reply, the token use and, if files changed, the new version.
 
 ## Row Level Security
@@ -145,7 +172,8 @@ doesn't reset the limits.
   enforce with a trigger; only the `publish-site` function (service role) changes them.
 - `pages`: owner access via `exists (select 1 from sites s where s.id = site_id and s.owner_id = auth.uid())`.
 - `sections`: owner access via the page → site join.
-- `site_versions`, `chat_messages`: owner may `select` only. `generations`: no client access.
+- `site_versions`, `chat_messages`: owner may `select` only. `generations`, `billing_settings`: no client access.
+- `credit_packs`: signed-in users may `select` active packs. `purchases`: owner may `select` only.
 - No `anon` policies: public visitors read published content only through `public-site`.
 
 Recommended indexes: `pages(site_id, position)`, `sections(page_id, position)`

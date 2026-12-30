@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { RepositoryError } from './errors.ts';
+import { RepositoryError, UnauthorizedError } from './errors.ts';
 
 export interface AuthUser {
   id: string;
@@ -17,6 +17,15 @@ export function extractBearerToken(req: Request): string | null {
   if (!header) return null;
   const match = /^Bearer\s+(\S+)\s*$/i.exec(header);
   return match ? match[1] : null;
+}
+
+/** The signed-in user, or a 401. */
+export async function requireUser(req: Request, auth: AuthVerifier): Promise<AuthUser> {
+  const token = extractBearerToken(req);
+  if (!token) throw new UnauthorizedError('Missing bearer token.');
+  const user = await auth.verify(token);
+  if (!user) throw new UnauthorizedError('Invalid or expired token.');
+  return user;
 }
 
 /** Verifies tokens against Supabase Auth (`auth.getUser(jwt)`). */

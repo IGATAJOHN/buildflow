@@ -2,7 +2,7 @@ import { ApiError } from '../api/errors';
 import type { ApiClient } from '../api/types';
 import { allChecksPassed, runPublishChecks } from '../lib/publishChecks';
 import { isValidSlug } from '../lib/slug';
-import type { ActivityEvent, ActivityKind, OwnerProfile, Page, ChatMessage, PublicSite, Section, SiteFiles, SiteSummary, SiteVersion } from '../types/domain';
+import type { ActivityEvent, ActivityKind, Billing, OwnerProfile, Page, ChatMessage, PublicSite, Section, SiteFiles, SiteSummary, SiteVersion } from '../types/domain';
 
 type TestDataState = 'data' | 'empty' | 'error';
 const northlineId = '1a6b9c3e-5d21-4f8a-b7e0-2c4d6e8f0a11';
@@ -153,6 +153,15 @@ function createTestClient(): ApiClient {
   const snapshots = new Map<string, PublicSite>();
   const versions: (SiteVersion & { siteId: string; files: SiteFiles })[] = [];
   const messages: (ChatMessage & { siteId: string })[] = [];
+  const billing: Billing = {
+    balance: 7,
+    freeCredits: 7,
+    packs: [
+      { id: 'small', name: 'Small', credits: 15, priceKobo: 500_000 },
+      { id: 'large', name: 'Large', credits: 70, priceKobo: 2_000_000 },
+    ],
+    purchases: [],
+  };
   const filesOf = (site: SiteSummary) => versions.find((v) => v.id === site.currentVersionId)?.files ?? null;
   const say = (siteId: string, role: ChatMessage['role'], content: string, versionId: string | null = null) =>
     messages.push({ id: crypto.randomUUID(), siteId, role, content, versionId, createdAt: new Date().toISOString() });
@@ -337,6 +346,7 @@ function createTestClient(): ApiClient {
         site: clone(site),
         messages: clone(messages.filter((m) => m.siteId === siteId)),
         versions: clone(versions.filter((v) => v.siteId === siteId).reverse()),
+        credits: billing.balance,
         files: clone(filesOf(site)),
       };
     },
@@ -348,6 +358,8 @@ function createTestClient(): ApiClient {
       if (state === 'error') throw new ApiError('RATE_LIMITED', 'You’ve reached today’s message limit. Try again tomorrow.');
       const site = testSites.find((item) => item.id === siteId);
       if (!site) throw new ApiError('NOT_FOUND', 'Site not found.');
+      if (billing.balance < 1) throw new ApiError('NO_CREDITS', 'You’ve used all your credits. Upgrade to keep building.');
+      billing.balance -= 1;
       onProgress('Writing the home page');
       say(siteId, 'user', message);
       const version = addVersion(site, {
@@ -362,6 +374,23 @@ function createTestClient(): ApiClient {
       if (!source || !site) throw new ApiError('NOT_FOUND', 'This version no longer exists.');
       const version = addVersion(site, clone(source.files), `Restored version ${source.number}`);
       say(site.id, 'assistant', `Restored version ${source.number}.`, version.id);
+    },
+    async getBilling() {
+      if (state === 'error') unavailable();
+      return clone(billing);
+    },
+    async startCheckout(packId) {
+      return `https://checkout.paystack.com/${packId}`;
+    },
+    // References look like "paid-small"; anything else is a payment that didn't go through.
+    async confirmPayment(reference) {
+      const pack = billing.packs.find((item) => reference === `paid-${item.id}`);
+      if (!pack) return { paid: false, credits: 0 };
+      if (!billing.purchases.some((item) => item.id === reference)) {
+        billing.balance += pack.credits;
+        billing.purchases.unshift({ id: reference, packName: pack.name, credits: pack.credits, priceKobo: pack.priceKobo, paidAt: '2026-12-17T10:00:00Z', refunded: false, isTest: true });
+      }
+      return { paid: true, credits: pack.credits };
     },
     async publishSite(siteId, publish) {
       requireUser();

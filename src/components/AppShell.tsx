@@ -24,6 +24,7 @@ import {
   GlobeRegular,
   GridRegular,
   PersonRegular,
+  ReceiptRegular,
   SignOutRegular,
   SparkleRegular,
   WeatherMoonRegular,
@@ -101,7 +102,7 @@ const useStyles = makeStyles({
   },
 });
 
-type NavValue = 'sites' | 'build' | 'publish' | 'account';
+type NavValue = 'sites' | 'build' | 'publish' | 'credits' | 'account';
 
 export function AppShell() {
   const styles = useStyles();
@@ -116,6 +117,7 @@ export function AppShell() {
   const selected: NavValue = useMemo(() => {
     if (buildMatch) return 'build';
     if (publishMatch) return 'publish';
+    if (location.pathname.startsWith('/credits')) return 'credits';
     if (location.pathname.startsWith('/account')) return 'account';
     return 'sites';
   }, [buildMatch, publishMatch, location.pathname]);
@@ -123,7 +125,7 @@ export function AppShell() {
   const go = (value: NavValue) => {
     const siteId = routeSiteId ?? lastSiteId();
     if (value === 'sites') navigate('/sites');
-    else if (value === 'account') navigate('/account');
+    else if (value === 'account' || value === 'credits') navigate(`/${value}`);
     else navigate(siteId ? `/sites/${siteId}/${value}` : '/sites');
   };
 
@@ -200,6 +202,9 @@ export function AppShell() {
             selectedValue={selected}
             onTabSelect={(_, data) => go(data.value as NavValue)}
           >
+            <Tab value="credits" icon={<ReceiptRegular />} aria-label="Credits">
+              <span className={styles.tabLabel}>Credits</span>
+            </Tab>
             <Tab value="account" icon={<PersonRegular />} aria-label="Account">
               <span className={styles.tabLabel}>Account</span>
             </Tab>

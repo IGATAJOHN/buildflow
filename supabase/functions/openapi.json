@@ -6,41 +6,79 @@
     "description": "Supabase Edge Functions for the webagent website builder, plus the Supabase Auth and PostgREST routes the SPA uses (plan Section 8, for reference). Edge Function errors use the ErrorResponse envelope."
   },
   "servers": [
-    { "url": "http://127.0.0.1:54321", "description": "Local Supabase CLI" },
+    {
+      "url": "http://127.0.0.1:54321",
+      "description": "Local Supabase CLI"
+    },
     {
       "url": "https://{projectRef}.supabase.co",
-      "variables": { "projectRef": { "default": "your-project-ref" } }
+      "variables": {
+        "projectRef": {
+          "default": "your-project-ref"
+        }
+      }
     }
   ],
   "tags": [
-    { "name": "functions", "description": "Edge Functions implemented in supabase/functions" },
-    { "name": "auth", "description": "Supabase Auth (reference only)" },
-    { "name": "rest", "description": "PostgREST, RLS-protected (reference only)" }
+    {
+      "name": "functions",
+      "description": "Edge Functions implemented in supabase/functions"
+    },
+    {
+      "name": "auth",
+      "description": "Supabase Auth (reference only)"
+    },
+    {
+      "name": "rest",
+      "description": "PostgREST, RLS-protected (reference only)"
+    }
   ],
   "paths": {
     "/functions/v1/generate-site": {
       "options": {
-        "tags": ["functions"],
+        "tags": [
+          "functions"
+        ],
         "summary": "CORS preflight",
         "security": [],
-        "responses": { "204": { "description": "CORS headers" } }
+        "responses": {
+          "204": {
+            "description": "CORS headers"
+          }
+        }
       },
       "post": {
-        "tags": ["functions"],
+        "tags": [
+          "functions"
+        ],
         "operationId": "generateSite",
         "summary": "Build or change a site from a chat message",
         "description": "Answers with server-sent events: `progress` { label } while working, then `done` {} or `failed` { message }. The outcome is also stored in the chat, and work continues if the client disconnects.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/GenerateSiteRequest" } }
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateSiteRequest"
+              }
+            }
           }
         },
         "responses": {
           "200": {
             "description": "Event stream",
-            "content": { "text/event-stream": { "schema": { "type": "string" } } }
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Error",
@@ -54,7 +92,10 @@
             "$ref": "#/components/responses/Error",
             "description": "Site not found (NOT_FOUND)"
           },
-          "405": { "$ref": "#/components/responses/Error", "description": "METHOD_NOT_ALLOWED" },
+          "405": {
+            "$ref": "#/components/responses/Error",
+            "description": "METHOD_NOT_ALLOWED"
+          },
           "409": {
             "$ref": "#/components/responses/Error",
             "description": "Still working on the last message (CONFLICT)"
@@ -65,32 +106,55 @@
           },
           "429": {
             "$ref": "#/components/responses/Error",
-            "description": "Daily message limit reached (RATE_LIMITED)"
+            "description": "Free building is full for today, or too many failed requests (RATE_LIMITED)"
           },
-          "500": { "$ref": "#/components/responses/Error", "description": "INTERNAL_ERROR" },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "INTERNAL_ERROR"
+          },
           "503": {
             "$ref": "#/components/responses/Error",
             "description": "No API key configured (UNAVAILABLE)"
+          },
+          "402": {
+            "$ref": "#/components/responses/Error",
+            "description": "No credits left (NO_CREDITS)"
           }
         }
       }
     },
     "/functions/v1/publish-site": {
       "options": {
-        "tags": ["functions"],
+        "tags": [
+          "functions"
+        ],
         "summary": "CORS preflight",
         "security": [],
-        "responses": { "204": { "description": "CORS headers" } }
+        "responses": {
+          "204": {
+            "description": "CORS headers"
+          }
+        }
       },
       "post": {
-        "tags": ["functions"],
+        "tags": [
+          "functions"
+        ],
         "operationId": "publishSite",
         "summary": "Publish or unpublish a site owned by the caller",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/PublishSiteRequest" } }
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishSiteRequest"
+              }
+            }
           }
         },
         "responses": {
@@ -98,7 +162,9 @@
             "description": "New publication state",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/PublishSiteResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/PublishSiteResponse"
+                }
               }
             }
           },
@@ -114,28 +180,44 @@
             "$ref": "#/components/responses/Error",
             "description": "Site not found (NOT_FOUND)"
           },
-          "405": { "$ref": "#/components/responses/Error", "description": "METHOD_NOT_ALLOWED" },
+          "405": {
+            "$ref": "#/components/responses/Error",
+            "description": "METHOD_NOT_ALLOWED"
+          },
           "422": {
             "description": "VALIDATION_FAILED: invalid body (details.issues) or failed publishing checks (details.checks)",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/ValidationErrorResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
               }
             }
           },
-          "500": { "$ref": "#/components/responses/Error", "description": "INTERNAL_ERROR" }
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "INTERNAL_ERROR"
+          }
         }
       }
     },
     "/functions/v1/public-site": {
       "options": {
-        "tags": ["functions"],
+        "tags": [
+          "functions"
+        ],
         "summary": "CORS preflight",
         "security": [],
-        "responses": { "204": { "description": "CORS headers" } }
+        "responses": {
+          "204": {
+            "description": "CORS headers"
+          }
+        }
       },
       "get": {
-        "tags": ["functions"],
+        "tags": [
+          "functions"
+        ],
         "operationId": "getPublicSite",
         "summary": "Read the published snapshot of a site",
         "security": [],
@@ -144,7 +226,9 @@
             "name": "slug",
             "in": "query",
             "required": true,
-            "schema": { "$ref": "#/components/schemas/Slug" }
+            "schema": {
+              "$ref": "#/components/schemas/Slug"
+            }
           }
         ],
         "responses": {
@@ -152,7 +236,9 @@
             "description": "Published snapshot",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/PublicSiteResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSiteResponse"
+                }
               }
             }
           },
@@ -160,14 +246,22 @@
             "$ref": "#/components/responses/Error",
             "description": "Missing/invalid slug, unknown or unpublished site (NOT_FOUND)"
           },
-          "405": { "$ref": "#/components/responses/Error", "description": "METHOD_NOT_ALLOWED" },
-          "500": { "$ref": "#/components/responses/Error", "description": "INTERNAL_ERROR" }
+          "405": {
+            "$ref": "#/components/responses/Error",
+            "description": "METHOD_NOT_ALLOWED"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "INTERNAL_ERROR"
+          }
         }
       }
     },
     "/functions/v1/health": {
       "get": {
-        "tags": ["functions"],
+        "tags": [
+          "functions"
+        ],
         "operationId": "getHealth",
         "summary": "Service health",
         "security": [],
@@ -175,13 +269,21 @@
           "200": {
             "description": "healthy or degraded",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/HealthResponse" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
             }
           },
           "503": {
             "description": "unhealthy",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/HealthResponse" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
             }
           }
         }
@@ -189,13 +291,23 @@
     },
     "/auth/v1/signup": {
       "post": {
-        "tags": ["auth"],
+        "tags": [
+          "auth"
+        ],
         "summary": "Create an owner account",
-        "security": [{ "apiKey": [] }],
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/Credentials" } }
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credentials"
+              }
+            }
           }
         },
         "responses": {
@@ -206,35 +318,58 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "user": { "type": "object" },
-                    "session": { "type": ["object", "null"] }
+                    "user": {
+                      "type": "object"
+                    },
+                    "session": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    }
                   }
                 }
               }
             }
           },
-          "400": { "description": "Bad request" },
-          "422": { "description": "Invalid email/password" }
+          "400": {
+            "description": "Bad request"
+          },
+          "422": {
+            "description": "Invalid email/password"
+          }
         }
       }
     },
     "/auth/v1/token": {
       "post": {
-        "tags": ["auth"],
+        "tags": [
+          "auth"
+        ],
         "summary": "Sign in with email and password",
-        "security": [{ "apiKey": [] }],
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
         "parameters": [
           {
             "name": "grant_type",
             "in": "query",
             "required": true,
-            "schema": { "const": "password" }
+            "schema": {
+              "const": "password"
+            }
           }
         ],
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/Credentials" } }
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credentials"
+              }
+            }
           }
         },
         "responses": {
@@ -245,30 +380,59 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "access_token": { "type": "string" },
-                    "refresh_token": { "type": "string" },
-                    "user": { "type": "object" }
+                    "access_token": {
+                      "type": "string"
+                    },
+                    "refresh_token": {
+                      "type": "string"
+                    },
+                    "user": {
+                      "type": "object"
+                    }
                   }
                 }
               }
             }
           },
-          "400": { "description": "Invalid credentials" },
-          "401": { "description": "Unauthorized" }
+          "400": {
+            "description": "Invalid credentials"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
         }
       }
     },
     "/rest/v1/sites": {
       "get": {
-        "tags": ["rest"],
+        "tags": [
+          "rest"
+        ],
         "summary": "List the authenticated owner's sites",
-        "security": [{ "apiKey": [], "bearerAuth": [] }],
+        "security": [
+          {
+            "apiKey": [],
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "select", "in": "query", "schema": { "type": "string", "default": "*" } },
+          {
+            "name": "select",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "*"
+            }
+          },
           {
             "name": "owner_id",
             "in": "query",
-            "schema": { "type": "string", "examples": ["eq.{userId}"] }
+            "schema": {
+              "type": "string",
+              "examples": [
+                "eq.{userId}"
+              ]
+            }
           }
         ],
         "responses": {
@@ -276,20 +440,42 @@
             "description": "Sites",
             "content": {
               "application/json": {
-                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/SiteRow" } }
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SiteRow"
+                  }
+                }
               }
             }
           },
-          "401": { "description": "Unauthorized" },
-          "403": { "description": "Forbidden" }
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
         }
       },
       "post": {
-        "tags": ["rest"],
+        "tags": [
+          "rest"
+        ],
         "summary": "Create a site draft (owner_id defaults to auth.uid())",
-        "security": [{ "apiKey": [], "bearerAuth": [] }],
+        "security": [
+          {
+            "apiKey": [],
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "Prefer", "in": "header", "schema": { "const": "return=representation" } }
+          {
+            "name": "Prefer",
+            "in": "header",
+            "schema": {
+              "const": "return=representation"
+            }
+          }
         ],
         "requestBody": {
           "required": true,
@@ -297,10 +483,17 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["name", "slug"],
+                "required": [
+                  "name",
+                  "slug"
+                ],
                 "properties": {
-                  "name": { "type": "string" },
-                  "slug": { "$ref": "#/components/schemas/Slug" }
+                  "name": {
+                    "type": "string"
+                  },
+                  "slug": {
+                    "$ref": "#/components/schemas/Slug"
+                  }
                 }
               }
             }
@@ -311,25 +504,48 @@
             "description": "Created",
             "content": {
               "application/json": {
-                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/SiteRow" } }
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SiteRow"
+                  }
+                }
               }
             }
           },
-          "401": { "description": "Unauthorized" },
-          "409": { "description": "Slug already taken" },
-          "422": { "description": "Constraint violation" }
+          "401": {
+            "description": "Unauthorized"
+          },
+          "409": {
+            "description": "Slug already taken"
+          },
+          "422": {
+            "description": "Constraint violation"
+          }
         }
       },
       "patch": {
-        "tags": ["rest"],
+        "tags": [
+          "rest"
+        ],
         "summary": "Save site settings (name, description, theme). Publication columns are not client-writable.",
-        "security": [{ "apiKey": [], "bearerAuth": [] }],
+        "security": [
+          {
+            "apiKey": [],
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
             "in": "query",
             "required": true,
-            "schema": { "type": "string", "examples": ["eq.{siteId}"] }
+            "schema": {
+              "type": "string",
+              "examples": [
+                "eq.{siteId}"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -339,10 +555,18 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "name": { "type": "string" },
-                  "description": { "type": "string" },
-                  "slug": { "$ref": "#/components/schemas/Slug" },
-                  "theme": { "$ref": "#/components/schemas/Theme" }
+                  "name": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "slug": {
+                    "$ref": "#/components/schemas/Slug"
+                  },
+                  "theme": {
+                    "$ref": "#/components/schemas/Theme"
+                  }
                 }
               }
             }
@@ -358,18 +582,224 @@
                   "items": {
                     "type": "object",
                     "properties": {
-                      "id": { "type": "string", "format": "uuid" },
-                      "updated_at": { "type": "string", "format": "date-time" }
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "updated_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
                     }
                   }
                 }
               }
             }
           },
-          "401": { "description": "Unauthorized" },
-          "403": { "description": "Forbidden" },
-          "404": { "description": "Not found" },
-          "422": { "description": "Constraint violation" }
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Constraint violation"
+          }
+        }
+      }
+    },
+    "/functions/v1/start-checkout": {
+      "post": {
+        "tags": [
+          "functions"
+        ],
+        "operationId": "startCheckout",
+        "summary": "Start buying a credit pack",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "packId"
+                ],
+                "properties": {
+                  "packId": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "url"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error",
+            "description": "UNAUTHORIZED"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Pack not sold (NOT_FOUND)"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error",
+            "description": "VALIDATION_FAILED"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error",
+            "description": "Too many unfinished payments (RATE_LIMITED)"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "No Paystack key configured (UNAVAILABLE)"
+          }
+        }
+      }
+    },
+    "/functions/v1/confirm-payment": {
+      "post": {
+        "tags": [
+          "functions"
+        ],
+        "operationId": "confirmPayment",
+        "summary": "Check a payment and add its credits",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reference"
+                ],
+                "properties": {
+                  "reference": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "paid",
+                    "credits"
+                  ],
+                  "properties": {
+                    "paid": {
+                      "type": "boolean"
+                    },
+                    "credits": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error",
+            "description": "UNAUTHORIZED"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not the caller's payment (NOT_FOUND)"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error",
+            "description": "VALIDATION_FAILED"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "No Paystack key configured (UNAVAILABLE)"
+          }
+        }
+      }
+    },
+    "/functions/v1/paystack-webhook": {
+      "post": {
+        "tags": [
+          "functions"
+        ],
+        "operationId": "paystackWebhook",
+        "summary": "Paystack events. Payments are confirmed with Paystack, not from the event.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "received"
+                  ],
+                  "properties": {
+                    "received": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Error",
+            "description": "VALIDATION_FAILED"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "UNAVAILABLE"
+          }
         }
       }
     }
@@ -393,7 +823,11 @@
       "Error": {
         "description": "Error",
         "content": {
-          "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
         }
       }
     },
@@ -415,54 +849,80 @@
           "INTERNAL_ERROR",
           "CONFLICT",
           "RATE_LIMITED",
-          "UNAVAILABLE"
+          "UNAVAILABLE",
+          "NO_CREDITS"
         ]
       },
       "ErrorResponse": {
         "type": "object",
-        "required": ["error"],
+        "required": [
+          "error"
+        ],
         "properties": {
           "error": {
             "type": "object",
-            "required": ["code", "message"],
+            "required": [
+              "code",
+              "message"
+            ],
             "properties": {
-              "code": { "$ref": "#/components/schemas/ErrorCode" },
-              "message": { "type": "string" },
+              "code": {
+                "$ref": "#/components/schemas/ErrorCode"
+              },
+              "message": {
+                "type": "string"
+              },
               "details": {}
             }
           }
         }
       },
       "ValidationErrorResponse": {
-        "allOf": [{ "$ref": "#/components/schemas/ErrorResponse" }],
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ErrorResponse"
+          }
+        ],
         "properties": {
           "error": {
             "type": "object",
             "properties": {
-              "code": { "const": "VALIDATION_FAILED" },
+              "code": {
+                "const": "VALIDATION_FAILED"
+              },
               "details": {
                 "oneOf": [
                   {
                     "type": "object",
-                    "required": ["checks"],
+                    "required": [
+                      "checks"
+                    ],
                     "properties": {
                       "checks": {
                         "type": "array",
-                        "items": { "$ref": "#/components/schemas/PublishCheck" }
+                        "items": {
+                          "$ref": "#/components/schemas/PublishCheck"
+                        }
                       }
                     }
                   },
                   {
                     "type": "object",
-                    "required": ["issues"],
+                    "required": [
+                      "issues"
+                    ],
                     "properties": {
                       "issues": {
                         "type": "array",
                         "items": {
                           "type": "object",
                           "properties": {
-                            "path": { "type": "string" },
-                            "message": { "type": "string" }
+                            "path": {
+                              "type": "string"
+                            },
+                            "message": {
+                              "type": "string"
+                            }
                           }
                         }
                       }
@@ -476,125 +936,299 @@
       },
       "PublishCheck": {
         "type": "object",
-        "required": ["id", "label", "passed", "message"],
+        "required": [
+          "id",
+          "label",
+          "passed",
+          "message"
+        ],
         "properties": {
           "id": {
             "type": "string",
-            "enum": ["site-name", "home-page", "home-content", "slug-format"]
+            "enum": [
+              "site-name",
+              "home-page",
+              "home-content",
+              "slug-format"
+            ]
           },
-          "label": { "type": "string" },
-          "passed": { "type": "boolean" },
-          "message": { "type": "string" }
+          "label": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
         }
       },
       "Theme": {
         "type": "object",
-        "required": ["preset", "accent"],
+        "required": [
+          "preset",
+          "accent"
+        ],
         "properties": {
-          "preset": { "type": "string", "enum": ["evergreen", "harbor", "sunrise", "slate"] },
-          "accent": { "type": "string", "enum": ["citrus", "coral", "sage", "sky"] }
+          "preset": {
+            "type": "string",
+            "enum": [
+              "evergreen",
+              "harbor",
+              "sunrise",
+              "slate"
+            ]
+          },
+          "accent": {
+            "type": "string",
+            "enum": [
+              "citrus",
+              "coral",
+              "sage",
+              "sky"
+            ]
+          }
         }
       },
       "SnapshotSection": {
         "type": "object",
-        "required": ["kind", "heading", "body", "data"],
+        "required": [
+          "kind",
+          "heading",
+          "body",
+          "data"
+        ],
         "properties": {
-          "kind": { "type": "string", "enum": ["hero", "services", "contact", "text"] },
-          "heading": { "type": "string" },
-          "body": { "type": "string" },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "hero",
+              "services",
+              "contact",
+              "text"
+            ]
+          },
+          "heading": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
           "data": {
             "oneOf": [
               {
                 "type": "object",
-                "required": ["items"],
-                "properties": { "items": { "type": "array", "items": { "type": "string" } } }
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
               },
               {
                 "type": "object",
-                "required": ["address", "phone"],
+                "required": [
+                  "address",
+                  "phone"
+                ],
                 "properties": {
-                  "address": { "type": "string" },
-                  "phone": { "type": "string" },
-                  "email": { "type": "string" }
+                  "address": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  }
                 }
               },
-              { "type": "object", "maxProperties": 0 }
+              {
+                "type": "object",
+                "maxProperties": 0
+              }
             ]
           }
         }
       },
       "SnapshotPage": {
         "type": "object",
-        "required": ["title", "path", "isHome", "sections"],
+        "required": [
+          "title",
+          "path",
+          "isHome",
+          "sections"
+        ],
         "properties": {
-          "title": { "type": "string" },
-          "path": { "type": "string" },
-          "isHome": { "type": "boolean" },
+          "title": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "isHome": {
+            "type": "boolean"
+          },
           "sections": {
             "type": "array",
-            "items": { "$ref": "#/components/schemas/SnapshotSection" }
+            "items": {
+              "$ref": "#/components/schemas/SnapshotSection"
+            }
           }
         }
       },
       "GenerateSiteRequest": {
         "type": "object",
-        "required": ["siteId", "message"],
+        "required": [
+          "siteId",
+          "message"
+        ],
         "properties": {
-          "siteId": { "type": "string", "format": "uuid" },
-          "message": { "type": "string", "minLength": 1, "maxLength": 4000 }
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
         }
       },
       "PublishSiteRequest": {
         "type": "object",
-        "required": ["siteId", "publish"],
+        "required": [
+          "siteId",
+          "publish"
+        ],
         "properties": {
-          "siteId": { "type": "string", "format": "uuid" },
-          "publish": { "type": "boolean" }
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "publish": {
+            "type": "boolean"
+          }
         }
       },
       "PublishSiteResponse": {
         "type": "object",
-        "required": ["siteId", "slug", "status", "publishedAt"],
+        "required": [
+          "siteId",
+          "slug",
+          "status",
+          "publishedAt"
+        ],
         "properties": {
-          "siteId": { "type": "string", "format": "uuid" },
-          "slug": { "$ref": "#/components/schemas/Slug" },
-          "status": { "type": "string", "enum": ["draft", "published"] },
-          "publishedAt": { "type": ["string", "null"], "format": "date-time" }
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "$ref": "#/components/schemas/Slug"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published"
+            ]
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
         }
       },
       "PublicSiteResponse": {
         "type": "object",
-        "required": ["name", "theme", "pages", "publishedAt"],
+        "required": [
+          "name",
+          "theme",
+          "pages",
+          "publishedAt"
+        ],
         "additionalProperties": false,
         "properties": {
-          "name": { "type": "string" },
-          "theme": { "$ref": "#/components/schemas/Theme" },
-          "pages": { "type": "array", "items": { "$ref": "#/components/schemas/SnapshotPage" } },
+          "name": {
+            "type": "string"
+          },
+          "theme": {
+            "$ref": "#/components/schemas/Theme"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SnapshotPage"
+            }
+          },
           "files": {
             "type": "object",
             "description": "Generated HTML, CSS and JavaScript by file name. Absent for section-based sites.",
-            "additionalProperties": { "type": "string" }
+            "additionalProperties": {
+              "type": "string"
+            }
           },
-          "publishedAt": { "type": "string", "format": "date-time" }
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
       },
       "HealthResponse": {
         "type": "object",
-        "required": ["status", "timestamp", "services"],
+        "required": [
+          "status",
+          "timestamp",
+          "services"
+        ],
         "properties": {
-          "status": { "type": "string", "enum": ["healthy", "degraded", "unhealthy"] },
-          "timestamp": { "type": "string", "format": "date-time" },
+          "status": {
+            "type": "string",
+            "enum": [
+              "healthy",
+              "degraded",
+              "unhealthy"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
           "services": {
             "type": "object",
-            "required": ["database"],
+            "required": [
+              "database"
+            ],
             "properties": {
               "database": {
                 "type": "object",
-                "required": ["status", "latencyMs"],
+                "required": [
+                  "status",
+                  "latencyMs"
+                ],
                 "properties": {
-                  "status": { "type": "string", "enum": ["up", "down"] },
-                  "latencyMs": { "type": "number" },
-                  "error": { "type": "string" }
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "up",
+                      "down"
+                    ]
+                  },
+                  "latencyMs": {
+                    "type": "number"
+                  },
+                  "error": {
+                    "type": "string"
+                  }
                 }
               }
             }
@@ -604,25 +1238,72 @@
       "SiteRow": {
         "type": "object",
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "owner_id": { "type": "string", "format": "uuid" },
-          "name": { "type": "string" },
-          "slug": { "$ref": "#/components/schemas/Slug" },
-          "description": { "type": "string" },
-          "status": { "type": "string", "enum": ["draft", "published"] },
-          "theme": { "$ref": "#/components/schemas/Theme" },
-          "published_at": { "type": ["string", "null"], "format": "date-time" },
-          "current_version_id": { "type": ["string", "null"], "format": "uuid" },
-          "created_at": { "type": "string", "format": "date-time" },
-          "updated_at": { "type": "string", "format": "date-time" }
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "owner_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "$ref": "#/components/schemas/Slug"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published"
+            ]
+          },
+          "theme": {
+            "$ref": "#/components/schemas/Theme"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "current_version_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
       },
       "Credentials": {
         "type": "object",
-        "required": ["email", "password"],
+        "required": [
+          "email",
+          "password"
+        ],
         "properties": {
-          "email": { "type": "string", "format": "email" },
-          "password": { "type": "string", "minLength": 6 }
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 6
+          }
         }
       }
     }

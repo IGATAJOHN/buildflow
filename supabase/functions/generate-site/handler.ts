@@ -1,10 +1,10 @@
-import { type AuthVerifier, extractBearerToken } from '../_shared/auth.ts';
+import { type AuthVerifier, requireUser } from '../_shared/auth.ts';
 import {
   ConflictError,
   ForbiddenError,
+  NoCreditsError,
   NotFoundError,
   RateLimitedError,
-  UnauthorizedError,
   UnavailableError,
 } from '../_shared/errors.ts';
 import { consoleJsonLogger, type Logger, withHttp } from '../_shared/http.ts';
@@ -23,8 +23,6 @@ export interface GenerateSiteDeps {
   allowedOrigin: string;
   /** Must end comfortably before the platform stops the function. */
   deadlineMs: number;
-  ownerDailyLimit: number;
-  platformDailyLimit: number;
   logger?: Logger;
   /** Keeps the work alive if the browser disconnects. */
   runInBackground?: (work: Promise<void>) => void;
@@ -46,10 +44,7 @@ export function createHandler(deps: GenerateSiteDeps): (req: Request) => Promise
   return withHttp(
     { methods: ['POST'], allowedOrigin: deps.allowedOrigin, logger: deps.logger },
     async (req) => {
-      const token = extractBearerToken(req);
-      if (!token) throw new UnauthorizedError('Missing bearer token.');
-      const user = await deps.auth.verify(token);
-      if (!user) throw new UnauthorizedError('Invalid or expired token.');
+      const user = await requireUser(req, deps.auth);
       const { siteId, message } = await parseJsonBody(req, generateRequestSchema);
 
       const site = await deps.repository.getSite(siteId);
@@ -70,14 +65,20 @@ export function createHandler(deps: GenerateSiteDeps): (req: Request) => Promise
         ownerId: user.id,
         siteId,
         message,
-        ownerLimit: deps.ownerDailyLimit,
-        platformLimit: deps.platformDailyLimit,
       });
       if (started.status === 'busy') {
         throw new ConflictError('BuildFlow is still working on your last message.');
       }
-      if (started.status === 'limit') {
-        throw new RateLimitedError('You’ve reached today’s message limit. Try again tomorrow.');
+      if (started.status === 'no_credits') {
+        throw new NoCreditsError('You’ve used all your credits. Upgrade to keep building.');
+      }
+      if (started.status === 'too_many_failures') {
+        throw new RateLimitedError('Too many requests didn’t work out today. Try again tomorrow.');
+      }
+      if (started.status === 'free_limit') {
+        throw new RateLimitedError(
+          'Free building is full for today. Try again tomorrow, or upgrade to keep going now.',
+        );
       }
 
       const generationId = started.id;

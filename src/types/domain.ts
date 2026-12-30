@@ -45,6 +45,8 @@ export interface ChatMessage {
 
 /** Everything the chat builder shows for one site. */
 export interface BuilderState {
+  /** The signed-in user's remaining credits. */
+  credits: number;
   site: SiteSummary;
   /** Oldest first. */
   messages: ChatMessage[];
@@ -163,6 +165,33 @@ export interface ActivityEvent {
   siteName: string;
   kind: ActivityKind;
   at: string;
+}
+
+export interface CreditPack {
+  id: string;
+  name: string;
+  credits: number;
+  priceKobo: number;
+}
+
+export interface Purchase {
+  id: string;
+  packName: string;
+  credits: number;
+  priceKobo: number;
+  paidAt: string;
+  refunded: boolean;
+  /** Paid with Paystack's test mode, so no real money moved. */
+  isTest: boolean;
+}
+
+export interface Billing {
+  balance: number;
+  /** How many credits every account starts with. */
+  freeCredits: number;
+  packs: CreditPack[];
+  /** Completed payments, newest first. */
+  purchases: Purchase[];
 }
 
 export interface OwnerProfile {

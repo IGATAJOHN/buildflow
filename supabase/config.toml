@@ -43,6 +43,20 @@ import_map = "./functions/deno.json"
 verify_jwt = true
 import_map = "./functions/deno.json"
 
+# Signed-in users buy credit packs.
+[functions.start-checkout]
+verify_jwt = true
+import_map = "./functions/deno.json"
+
+[functions.confirm-payment]
+verify_jwt = true
+import_map = "./functions/deno.json"
+
+# Called by Paystack, which has no Supabase token. Payments are confirmed with Paystack itself.
+[functions.paystack-webhook]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
 # Public visitors read published snapshots without signing in.
 [functions.public-site]
 verify_jwt = false

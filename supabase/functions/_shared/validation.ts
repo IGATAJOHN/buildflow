@@ -26,6 +26,15 @@ export const generateRequestSchema = z.object({
   message: z.string().trim().min(1).max(4000),
 });
 
+export const checkoutRequestSchema = z.object({ packId: z.string().min(1).max(40) });
+
+export const confirmPaymentSchema = z.object({ reference: z.string().min(1).max(100) });
+
+export const paystackEventSchema = z.object({
+  event: z.string(),
+  data: z.object({ reference: z.string().max(100).optional() }),
+});
+
 export const publicSiteQuerySchema = z.object({ slug: slugSchema });
 
 export interface ValidationIssue {

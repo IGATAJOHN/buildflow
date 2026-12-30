@@ -1,6 +1,7 @@
 import type {
   ActivityEvent,
   AuthSession,
+  Billing,
   BuilderState,
   CreateAccountInput,
   CreatePageInput,
@@ -70,6 +71,13 @@ export interface ApiClient {
   sendPrompt(siteId: string, message: string, onProgress: (label: string) => void): Promise<void>;
   /** Makes an earlier version current again, as a new version. */
   restoreVersion(versionId: string): Promise<void>;
+
+  // Credits
+  getBilling(): Promise<Billing>;
+  /** Starts buying a pack. Returns the address of Paystack's checkout page. */
+  startCheckout(packId: string): Promise<string>;
+  /** Checks a payment after returning from Paystack, and adds its credits if it went through. */
+  confirmPayment(reference: string): Promise<{ paid: boolean; credits: number }>;
 
   // Publishing
   publishSite(siteId: string, publish: boolean): Promise<PublishResult>;

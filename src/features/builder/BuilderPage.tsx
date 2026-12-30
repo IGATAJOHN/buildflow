@@ -29,7 +29,7 @@ import { GeneratedSiteFrame, type GeneratedLocation } from '../../components/Gen
 import { PageHeader } from '../../components/PageHeader';
 import { rememberSite } from '../../components/activeSite';
 import { EmptyState, ErrorState, LoadingCards } from '../../components/states';
-import { formatDateTime } from '../../lib/format';
+import { countCredits, formatDateTime } from '../../lib/format';
 import { listGeneratedPages } from '../../lib/generatedSite';
 import { useAsync } from '../../lib/useAsync';
 import type { SiteFiles, SiteVersion } from '../../types/domain';
@@ -145,16 +145,17 @@ function Builder({ siteId }: { siteId: string }) {
     );
   }
 
-  const { site, messages, versions, files: currentFiles } = builder.state.data;
+  const { site, messages, versions, credits, files: currentFiles } = builder.state.data;
   const files = viewing?.files ?? currentFiles;
   const pages = files ? listGeneratedPages(files) : [];
   const shown = files && Object.hasOwn(files, location.path) ? location : HOME;
   const busy = sending !== undefined || (waiting !== undefined && !abandoned);
   const currentId = site.currentVersionId;
+  const outOfCredits = credits < 1 && !busy;
 
   const send = async (raw: string) => {
     const message = raw.trim();
-    if (!message || busy) return;
+    if (!message || busy || outOfCredits) return;
     setText('');
     setError(undefined);
     setViewing(undefined);
@@ -262,6 +263,16 @@ function Builder({ siteId }: { siteId: string }) {
             {busy && <Spinner size="tiny" labelPosition="after" label={`${sending?.label ?? 'Still working on your site'}…`} style={{ alignSelf: 'flex-start' }} />}
             {abandoned && <Body1 className={styles.muted}>That request didn’t finish. Please send it again.</Body1>}
           </div>
+          {outOfCredits && (
+            <MessageBar intent="warning" layout="multiline">
+              <MessageBarBody>You’ve used all your credits. Your site and its versions are safe.</MessageBarBody>
+              <MessageBarActions>
+                <Button appearance="primary" onClick={() => navigate('/credits')}>
+                  Upgrade
+                </Button>
+              </MessageBarActions>
+            </MessageBar>
+          )}
           <form className={styles.form} onSubmit={submit}>
             <Textarea
               aria-label="Message"
@@ -278,8 +289,8 @@ function Builder({ siteId }: { siteId: string }) {
               }}
             />
             <div className={styles.formRow}>
-              <Caption1 className={styles.muted}>Shift + Enter for a new line</Caption1>
-              <Button type="submit" appearance="primary" icon={<SendRegular />} disabled={busy || !text.trim()}>
+              <Caption1 className={styles.muted}>{countCredits(credits)} left</Caption1>
+              <Button type="submit" appearance="primary" icon={<SendRegular />} disabled={busy || outOfCredits || !text.trim()}>
                 Send
               </Button>
             </div>

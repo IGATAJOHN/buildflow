@@ -5,6 +5,7 @@ export type ApiErrorCode =
   | 'CONFLICT'
   | 'VALIDATION_FAILED'
   | 'RATE_LIMITED'
+  | 'NO_CREDITS'
   | 'UNAVAILABLE'
   | 'NETWORK_ERROR'
   | 'INTERNAL_ERROR';

@@ -5,6 +5,7 @@ import { PageTransition } from '../components/PageTransition';
 import { AccountPage } from '../features/account/AccountPage';
 import { CreateAccountPage } from '../features/account/CreateAccountPage';
 import { LoginPage } from '../features/account/LoginPage';
+import { CreditsPage } from '../features/billing/CreditsPage';
 import { BuilderPage } from '../features/builder/BuilderPage';
 import { SiteEditorPage } from '../features/editor/SiteEditorPage';
 import { PublicSitePage } from '../features/publishing/PublicSitePage';
@@ -38,6 +39,7 @@ export function AppRoutes() {
         {/* The earlier section editor. No longer linked; the AI builder replaces it. */}
         <Route path="/sites/:siteId/editor" element={<Animated><SiteEditorPage /></Animated>} />
         <Route path="/sites/:siteId/publish" element={<Animated><PublishPage /></Animated>} />
+        <Route path="/credits" element={<Animated><CreditsPage /></Animated>} />
         <Route path="/account" element={<Animated><AccountPage /></Animated>} />
         <Route path="*" element={<Animated><NotFoundPage /></Animated>} />
       </Route>

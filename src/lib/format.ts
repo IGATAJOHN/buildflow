@@ -30,3 +30,13 @@ export function greeting(date: Date = new Date()): string {
   if (hour < 18) return 'Good afternoon';
   return 'Good evening';
 }
+
+const naira = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 });
+
+export function formatNaira(kobo: number): string {
+  return naira.format(kobo / 100);
+}
+
+export function countCredits(count: number): string {
+  return `${count} ${count === 1 ? 'credit' : 'credits'}`;
+}

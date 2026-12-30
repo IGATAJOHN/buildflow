@@ -22,9 +22,12 @@ export interface SiteRepository {
   ping(): Promise<void>;
 }
 
-export type StartedGeneration = { status: 'ok'; id: string } | { status: 'busy' } | {
-  status: 'limit';
-};
+export type StartedGeneration =
+  | { status: 'ok'; id: string }
+  | { status: 'busy' }
+  | { status: 'no_credits' }
+  | { status: 'too_many_failures' }
+  | { status: 'free_limit' };
 
 /** Data access for the AI builder. */
 export interface BuilderRepository {
@@ -35,8 +38,6 @@ export interface BuilderRepository {
     ownerId: string;
     siteId: string;
     message: string;
-    ownerLimit: number;
-    platformLimit: number;
   }): Promise<StartedGeneration>;
   finishGeneration(input: {
     id: string;
@@ -159,8 +160,6 @@ export class SupabaseSiteRepository implements SiteRepository, BuilderRepository
       p_owner_id: input.ownerId,
       p_site_id: input.siteId,
       p_message: input.message,
-      p_owner_limit: input.ownerLimit,
-      p_platform_limit: input.platformLimit,
     });
     if (error) fail('startGeneration', error);
     return data as StartedGeneration;

@@ -7,6 +7,7 @@ export type ErrorCode =
   | 'METHOD_NOT_ALLOWED'
   | 'CONFLICT'
   | 'RATE_LIMITED'
+  | 'NO_CREDITS'
   | 'UNAVAILABLE'
   | 'INTERNAL_ERROR';
 
@@ -71,6 +72,12 @@ export class ConflictError extends AppError {
 export class RateLimitedError extends AppError {
   constructor(message: string) {
     super('RATE_LIMITED', message, 429);
+  }
+}
+
+export class NoCreditsError extends AppError {
+  constructor(message: string) {
+    super('NO_CREDITS', message, 402);
   }
 }
 

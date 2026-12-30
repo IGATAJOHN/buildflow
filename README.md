@@ -13,7 +13,7 @@ The frontend uses Supabase Auth, PostgREST, and Edge Functions through the `ApiC
 ## How the builder works
 
 1. The chat (`/sites/:id/build`) posts a message to the `generate-site` function, which checks
-   ownership and daily limits, then asks Claude to write or edit the site's HTML, CSS and JavaScript.
+   ownership and credits, then asks Claude to write or edit the site's HTML, CSS and JavaScript.
 2. A successful change is stored as a new version. Failed requests leave the site as it was.
    Restoring an old version copies it to a new one, so history is never lost.
 3. Publishing copies the current version. Later changes stay private until the next publish.
@@ -51,9 +51,26 @@ in `src/test/mockApi.ts`; the app itself never falls back to mock data.
 spending limit on the key's workspace. Without a key, the chat says the builder isn't set up.
 
 - Local: set `ANTHROPIC_API_KEY` in `supabase/functions/.env` (see `.env.example`, which also lists
-  the daily limits and the time limit).
+  the time limit).
 - Hosted: `npx supabase secrets set ANTHROPIC_API_KEY=...`, then apply the migrations before
   deploying the functions.
+
+## Credits and payments
+
+Accounts start with 7 free credits and buy packs through Paystack. One completed message uses one
+credit; failed ones are free. The balance is calculated from `purchases` and `generations`, never
+stored. Credits are only given after our server confirms the payment with Paystack.
+
+- **Prices:** edit the `credit_packs` table (`price_kobo`: 100 kobo = ₦1). The starting prices are
+  placeholders. Free credits and daily safety limits are in `billing_settings`.
+- **Secrets:** `PAYSTACK_SECRET_KEY`, `APP_URL` and optionally `PAYSTACK_SPLIT_CODE`, a split group
+  that shares each payment between bank accounts (see `supabase/functions/.env.example`).
+- **Webhook:** in Paystack, set the webhook URL to
+  `https://<project-ref>.supabase.co/functions/v1/paystack-webhook`.
+- **Refunds:** refund in Paystack, then set the purchase's `status` to `refunded`.
+- **Before launch:** with an `sk_test_` key, anyone can get credits with Paystack's public test
+  cards. Switch to the live key before opening the app to the public, then delete test payments:
+  `delete from purchases where is_test;`
 
 ## Layout
 
@@ -62,11 +79,11 @@ src/
   api/          ApiClient interface, live Supabase implementation, swap point (index.ts)
   app/          App root, Fluent theme (brand ramp from #176B68), dark mode, auth provider
   components/   App shell, site preview renderer, shared states, dialogs
-  features/     sites (dashboard), builder (chat, preview, versions), editor (older sites),
+  features/     sites (dashboard), builder (chat, preview, versions), billing (credits), editor (older sites),
                 publishing (+ public site), account (+ sign-in)
   lib/          generated page rendering, slug rules, publish checks, Supabase client/types, formatting, useAsync
   routes/       Route table and auth guard
 supabase/
-  functions/    generate-site (AI builder), publish-site, public-site, health (+ _shared, tests, openapi.json)
+  functions/    generate-site (AI builder), start-checkout, confirm-payment, paystack-webhook, publish-site, public-site, health (+ _shared, tests, openapi.json)
   SCHEMA.md     Table/RLS contract for the migrations
 ```
