@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { render } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { FluentProvider } from '@fluentui/react-components';
 import { AuthProvider } from '../app/AuthProvider';
@@ -38,4 +38,13 @@ export function renderAt(element: ReactElement, { path, url }: { path: string; u
       </FluentProvider>
     </ThemeModeProvider>,
   );
+}
+
+/**
+ * A button in the open confirmation dialog. On a busy machine jsdom can miss the dialog taking focus, and
+ * Fluent then keeps the dialog aria-hidden, so hidden buttons count too. Real browsers don't do this.
+ */
+export async function findDialogButton(name: string) {
+  const dialog = await screen.findByRole('alertdialog', { hidden: true });
+  return within(dialog).getByRole('button', { name, hidden: true });
 }

@@ -7,6 +7,7 @@ import type {
   PublishedSiteRecord,
   Section,
   Site,
+  SiteFiles,
   SiteSnapshot,
 } from './types.ts';
 
@@ -25,6 +26,7 @@ export function makeSite(overrides: Partial<Site> = {}): Site {
     description: 'Bike repair in Northline.',
     status: 'draft',
     theme: { preset: 'evergreen', accent: 'citrus' },
+    current_version_id: null,
     published_snapshot: null,
     published_at: null,
     created_at: '2026-12-01T00:00:00.000Z',
@@ -102,6 +104,7 @@ export function makePublishablePages(): PageWithSections[] {
 export class InMemorySiteRepository implements SiteRepository {
   sites = new Map<string, Site>();
   pages = new Map<string, PageWithSections[]>();
+  versions = new Map<string, SiteFiles>();
   /** When set, every method rejects with this error. */
   failWith: Error | undefined;
 
@@ -125,6 +128,11 @@ export class InMemorySiteRepository implements SiteRepository {
   getPagesWithSections(siteId: string): Promise<PageWithSections[]> {
     this.guard();
     return Promise.resolve(structuredClone(this.pages.get(siteId) ?? []));
+  }
+
+  getVersionFiles(versionId: string): Promise<SiteFiles> {
+    this.guard();
+    return Promise.resolve(structuredClone(this.versions.get(versionId) ?? {}));
   }
 
   setPublished(siteId: string, snapshot: SiteSnapshot, publishedAt: string): Promise<Site> {

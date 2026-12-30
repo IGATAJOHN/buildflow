@@ -23,6 +23,14 @@ export interface ContactSectionData {
   email?: string;
 }
 
+/** Generated site files by name, e.g. `index.html`. */
+export type SiteFiles = Record<string, string>;
+
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 export type SectionData = ServicesSectionData | ContactSectionData | Record<string, never>;
 
 /** Row of `public.sites`. */
@@ -34,6 +42,8 @@ export interface Site {
   description: string;
   status: SiteStatus;
   theme: SiteTheme;
+  /** Set once the AI builder has produced a version; null for section-based sites. */
+  current_version_id: string | null;
   published_snapshot: SiteSnapshot | null;
   published_at: string | null;
   created_at: string;
@@ -85,6 +95,8 @@ export interface SiteSnapshot {
   name: string;
   theme: SiteTheme;
   pages: SnapshotPage[];
+  /** Present for sites made with the AI builder; `pages` is then empty. */
+  files?: SiteFiles;
 }
 
 export type PublishCheckId = 'site-name' | 'home-page' | 'home-content' | 'slug-format';
@@ -120,6 +132,7 @@ export interface PublicSiteResponse {
   name: string;
   theme: SiteTheme;
   pages: SnapshotPage[];
+  files?: SiteFiles;
   publishedAt: string;
 }
 

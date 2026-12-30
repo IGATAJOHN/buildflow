@@ -5,6 +5,7 @@ import { PageTransition } from '../components/PageTransition';
 import { AccountPage } from '../features/account/AccountPage';
 import { CreateAccountPage } from '../features/account/CreateAccountPage';
 import { LoginPage } from '../features/account/LoginPage';
+import { BuilderPage } from '../features/builder/BuilderPage';
 import { SiteEditorPage } from '../features/editor/SiteEditorPage';
 import { PublicSitePage } from '../features/publishing/PublicSitePage';
 import { PublishPage } from '../features/publishing/PublishPage';
@@ -33,6 +34,8 @@ export function AppRoutes() {
       >
         <Route index element={<Navigate to="/sites" replace />} />
         <Route path="/sites" element={<Animated><SitesDashboardPage /></Animated>} />
+        <Route path="/sites/:siteId/build" element={<Animated><BuilderPage /></Animated>} />
+        {/* The earlier section editor. No longer linked; the AI builder replaces it. */}
         <Route path="/sites/:siteId/editor" element={<Animated><SiteEditorPage /></Animated>} />
         <Route path="/sites/:siteId/publish" element={<Animated><PublishPage /></Animated>} />
         <Route path="/account" element={<Animated><AccountPage /></Animated>} />

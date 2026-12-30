@@ -3,6 +3,7 @@ import type {
   PublishCheck,
   Section,
   Site,
+  SiteFiles,
   SiteSnapshot,
   SnapshotPage,
 } from './types.ts';
@@ -21,10 +22,15 @@ export function findHomePage(pages: readonly PageWithSections[]): PageWithSectio
 export function runPublishChecks(
   site: Pick<Site, 'name' | 'slug'>,
   pages: readonly PageWithSections[],
+  files?: SiteFiles,
 ): PublishCheck[] {
   const nameOk = site.name.trim().length > 0;
-  const home = findHomePage(pages);
-  const homeContentOk = !!home && home.sections.some((s) => s.visible && hasHeading(s));
+  const generatedHome = !!files?.['index.html']?.trim();
+  const sectionHome = findHomePage(pages);
+  const home = files ? generatedHome : !!sectionHome;
+  const homeContentOk = files
+    ? generatedHome
+    : !!sectionHome && sectionHome.sections.some((s) => s.visible && hasHeading(s));
   const slugOk = isValidSlug(site.slug);
 
   return [
@@ -37,7 +43,7 @@ export function runPublishChecks(
     {
       id: 'home-page',
       label: 'Home page',
-      passed: !!home,
+      passed: home,
       message: home ? 'A home page exists.' : 'Add a home page before publishing.',
     },
     {

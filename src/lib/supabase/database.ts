@@ -1,4 +1,4 @@
-import type { Section, SiteTheme } from '../../types/domain';
+import type { Section, SiteFiles, SiteTheme } from '../../types/domain';
 
 type SiteRow = {
   id: string;
@@ -8,6 +8,7 @@ type SiteRow = {
   description: string;
   status: 'draft' | 'published';
   theme: SiteTheme;
+  current_version_id: string | null;
   published_snapshot: unknown;
   published_at: string | null;
   created_at: string;
@@ -34,6 +35,24 @@ type SectionRow = {
   data: Section['data'];
 };
 
+type SiteVersionRow = {
+  id: string;
+  site_id: string;
+  number: number;
+  files: SiteFiles;
+  summary: string;
+  created_at: string;
+};
+
+type ChatMessageRow = {
+  id: string;
+  site_id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  version_id: string | null;
+  created_at: string;
+};
+
 export interface Database {
   public: {
     Tables: {
@@ -55,6 +74,9 @@ export interface Database {
         Update: Partial<Omit<SectionRow, 'id'>>;
         Relationships: [];
       };
+      // Read-only for the browser; written by database functions.
+      site_versions: { Row: SiteVersionRow; Insert: never; Update: never; Relationships: [] };
+      chat_messages: { Row: ChatMessageRow; Insert: never; Update: never; Relationships: [] };
     };
     Views: Record<string, never>;
     Functions: {
@@ -75,6 +97,10 @@ export interface Database {
           p_data: Section['data'] | null;
         };
         Returns: SectionRow[];
+      };
+      restore_version: {
+        Args: { p_version_id: string };
+        Returns: undefined;
       };
       create_section: {
         Args: { p_page_id: string; p_kind: Section['kind'] };

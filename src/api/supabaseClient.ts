@@ -3,6 +3,7 @@ import type { ApiClient } from './types';
 import { ApiError, type ApiErrorCode } from './errors';
 import { getSupabaseClient } from '../lib/supabase/client';
 import type { Database } from '../lib/supabase/database';
+import { readServerEvents } from '../lib/sse';
 import { isValidSlug } from '../lib/slug';
 import type {
   ActivityEvent,
@@ -12,12 +13,20 @@ import type {
   PublicSite,
   Section,
   SiteContent,
+  SiteFiles,
   SiteSummary,
 } from '../types/domain';
 
 type SiteRow = Database['public']['Tables']['sites']['Row'];
 type PageRow = Database['public']['Tables']['pages']['Row'];
 type SectionRow = Database['public']['Tables']['sections']['Row'];
+/** Leaves out published_snapshot, which holds a whole copy of the site. */
+const SITE_COLUMNS =
+  'id, name, slug, description, status, theme, current_version_id, published_at, created_at, updated_at';
+const SERVER_ERROR_CODES = [
+  'UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND', 'VALIDATION_FAILED', 'CONFLICT', 'RATE_LIMITED', 'UNAVAILABLE',
+  'NETWORK_ERROR', 'INTERNAL_ERROR',
+];
 type BackendError = { message?: string; code?: string; status?: number; details?: unknown };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -42,7 +51,7 @@ function mapError(error: BackendError): ApiError {
   return new ApiError(code, message, details);
 }
 
-function mapSite(row: SiteRow): SiteSummary {
+function mapSite(row: Omit<SiteRow, 'owner_id' | 'published_snapshot'>): SiteSummary {
   return {
     id: row.id,
     name: row.name,
@@ -52,6 +61,7 @@ function mapSite(row: SiteRow): SiteSummary {
     theme: row.theme,
     updatedAt: row.updated_at,
     publishedAt: row.published_at,
+    currentVersionId: row.current_version_id,
   };
 }
 
@@ -135,6 +145,11 @@ function parsePublicSite(value: unknown): PublicSite {
     throw new ApiError('INTERNAL_ERROR', 'The public site response was invalid.');
   }
 
+  const files = value.files;
+  if (files !== undefined && !(isRecord(files) && Object.values(files).every((file) => typeof file === 'string'))) {
+    throw new ApiError('INTERNAL_ERROR', 'The public site response was invalid.');
+  }
+
   const mappedPages = pages.map((page): PublicSite['pages'][number] => {
     if (!isRecord(page) || typeof page.title !== 'string' || typeof page.path !== 'string' || typeof page.isHome !== 'boolean' || !Array.isArray(page.sections)) {
       throw new ApiError('INTERNAL_ERROR', 'The public site response was invalid.');
@@ -162,8 +177,15 @@ function parsePublicSite(value: unknown): PublicSite {
       accent: theme.accent as SiteSummary['theme']['accent'],
     },
     pages: mappedPages,
+    ...(files ? { files: files as SiteFiles } : {}),
     publishedAt: value.publishedAt,
   };
+}
+
+async function fetchVersionFiles(versionId: string): Promise<SiteFiles> {
+  const { data, error } = await getSupabaseClient().from('site_versions').select('files').eq('id', versionId).single();
+  if (error) throw mapError(error);
+  return data.files;
 }
 
 async function throwFunctionError(error: Error): Promise<never> {
@@ -175,7 +197,7 @@ async function throwFunctionError(error: Error): Promise<never> {
       const details = isRecord(payload.details) ? payload.details : undefined;
       const validCode =
         typeof payload.code === 'string' &&
-        ['UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND', 'VALIDATION_FAILED', 'CONFLICT', 'NETWORK_ERROR', 'INTERNAL_ERROR'].includes(payload.code);
+        SERVER_ERROR_CODES.includes(payload.code);
       throw new ApiError(
         validCode ? payload.code as ApiErrorCode : mapError({ status: response.status }).code,
         typeof payload.message === 'string' ? payload.message : error.message,
@@ -209,7 +231,7 @@ async function publicSiteRequest(slug: string): Promise<PublicSite> {
     const errorCode = payload?.code;
     const validCode =
       typeof errorCode === 'string' &&
-      ['UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND', 'VALIDATION_FAILED', 'CONFLICT', 'NETWORK_ERROR', 'INTERNAL_ERROR'].includes(errorCode);
+      SERVER_ERROR_CODES.includes(errorCode);
     const code = validCode ? errorCode as ApiErrorCode : mapError({ status: response.status }).code;
     throw new ApiError(code, typeof payload?.message === 'string' ? payload.message : 'This site is temporarily unavailable.');
   }
@@ -270,7 +292,7 @@ export const supabaseClient: ApiClient = {
   },
 
   async listSites() {
-    const { data, error } = await getSupabaseClient().from('sites').select('*').order('updated_at', { ascending: false });
+    const { data, error } = await getSupabaseClient().from('sites').select(SITE_COLUMNS).order('updated_at', { ascending: false });
     if (error) throw mapError(error);
     return data.map(mapSite);
   },
@@ -293,7 +315,7 @@ export const supabaseClient: ApiClient = {
       ...(input.description !== undefined ? { description: input.description } : {}),
       ...(input.theme !== undefined ? { theme: input.theme } : {}),
     };
-    const { data, error } = await getSupabaseClient().from('sites').update(patch).eq('id', siteId).select('*').single();
+    const { data, error } = await getSupabaseClient().from('sites').update(patch).eq('id', siteId).select(SITE_COLUMNS).single();
     if (error) throw mapError(error);
     return mapSite(data);
   },
@@ -301,7 +323,7 @@ export const supabaseClient: ApiClient = {
   async getSiteContent(siteId): Promise<SiteContent> {
     const supabase = getSupabaseClient();
     const [siteResult, pagesResult] = await Promise.all([
-      supabase.from('sites').select('*').eq('id', siteId).single(),
+      supabase.from('sites').select(SITE_COLUMNS).eq('id', siteId).single(),
       supabase.from('pages').select('*').eq('site_id', siteId).order('position', { ascending: true }),
     ]);
     if (siteResult.error) throw mapError(siteResult.error);
@@ -317,11 +339,12 @@ export const supabaseClient: ApiClient = {
     const pages = pageRows.map((page) =>
       mapPage(page, sectionRows.filter((section) => section.page_id === page.id).map(mapSection)),
     );
-    return { site: mapSite(siteResult.data), pages };
+    const versionId = siteResult.data.current_version_id;
+    return { site: mapSite(siteResult.data), pages, files: versionId ? await fetchVersionFiles(versionId) : null };
   },
 
   async listActivity(siteId) {
-    const { data, error } = await getSupabaseClient().from('sites').select('*').order('updated_at', { ascending: false });
+    const { data, error } = await getSupabaseClient().from('sites').select(SITE_COLUMNS).order('updated_at', { ascending: false });
     if (error) throw mapError(error);
     const events: ActivityEvent[] = [];
     for (const row of data) {
@@ -381,6 +404,77 @@ export const supabaseClient: ApiClient = {
     const { data: sections, error: sectionError } = await supabase.from('sections').select('*').eq('page_id', data.id).order('position');
     if (sectionError) throw mapError(sectionError);
     return mapPage(data, sections.map(mapSection));
+  },
+
+  async getBuilder(siteId) {
+    const supabase = getSupabaseClient();
+    const [site, messages, versions] = await Promise.all([
+      supabase.from('sites').select(SITE_COLUMNS).eq('id', siteId).single(),
+      supabase.from('chat_messages').select('*').eq('site_id', siteId).order('created_at', { ascending: false }).limit(200),
+      supabase.from('site_versions').select('id, number, summary, created_at').eq('site_id', siteId).order('number', { ascending: false }).limit(100),
+    ]);
+    if (site.error) throw mapError(site.error);
+    if (messages.error) throw mapError(messages.error);
+    if (versions.error) throw mapError(versions.error);
+    const versionId = site.data.current_version_id;
+    return {
+      site: mapSite(site.data),
+      messages: messages.data
+        .map((row) => ({ id: row.id, role: row.role, content: row.content, versionId: row.version_id, createdAt: row.created_at }))
+        .reverse(),
+      versions: versions.data.map((row) => ({ id: row.id, number: row.number, summary: row.summary, createdAt: row.created_at })),
+      files: versionId ? await fetchVersionFiles(versionId) : null,
+    };
+  },
+
+  getVersionFiles: fetchVersionFiles,
+
+  async sendPrompt(siteId, message, onProgress) {
+    const { data, error } = await getSupabaseClient().auth.getSession();
+    if (error) throw mapError(error);
+    if (!data.session) throw new ApiError('UNAUTHORIZED', 'Sign in to continue.');
+    const url = (import.meta.env.VITE_SUPABASE_URL || window.location.origin).replace(/\/+$/, '');
+    const dropped = () => new ApiError('NETWORK_ERROR', 'The connection was lost.');
+
+    let response: Response;
+    try {
+      response = await fetch(`${url}/functions/v1/generate-site`, {
+        method: 'POST',
+        headers: {
+          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${data.session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ siteId, message }),
+      });
+    } catch {
+      // Nothing was accepted, so this isn't the "server carries on" case.
+      throw new ApiError('UNAVAILABLE', 'We couldn’t reach BuildFlow. Check your connection and try again.');
+    }
+    if (!response.ok || !response.body) {
+      const body: unknown = await response.json().catch(() => undefined);
+      const payload = isRecord(body) && isRecord(body.error) ? body.error : undefined;
+      throw new ApiError(
+        typeof payload?.code === 'string' && SERVER_ERROR_CODES.includes(payload.code)
+          ? (payload.code as ApiErrorCode)
+          : mapError({ status: response.status }).code,
+        typeof payload?.message === 'string' ? payload.message : 'BuildFlow is unavailable right now. Please try again.',
+      );
+    }
+    try {
+      for await (const { event, data: json } of readServerEvents(response.body)) {
+        if (event === 'progress') onProgress((JSON.parse(json) as { label: string }).label);
+        else if (event === 'done' || event === 'failed') return;
+      }
+    } catch {
+      throw dropped();
+    }
+    throw dropped();
+  },
+
+  async restoreVersion(versionId) {
+    const { error } = await getSupabaseClient().rpc('restore_version', { p_version_id: versionId });
+    if (error) throw mapError(error);
   },
 
   async publishSite(siteId, publish) {

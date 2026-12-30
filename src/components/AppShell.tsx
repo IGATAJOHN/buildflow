@@ -21,11 +21,11 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import {
-  EditRegular,
   GlobeRegular,
   GridRegular,
   PersonRegular,
   SignOutRegular,
+  SparkleRegular,
   WeatherMoonRegular,
   WeatherSunnyRegular,
 } from '@fluentui/react-icons';
@@ -101,7 +101,7 @@ const useStyles = makeStyles({
   },
 });
 
-type NavValue = 'sites' | 'editor' | 'publish' | 'account';
+type NavValue = 'sites' | 'build' | 'publish' | 'account';
 
 export function AppShell() {
   const styles = useStyles();
@@ -109,16 +109,16 @@ export function AppShell() {
   const location = useLocation();
   const { user, signOut } = useAuth();
   const { resolved, toggle } = useThemeMode();
-  const editorMatch = useMatch('/sites/:siteId/editor');
+  const buildMatch = useMatch('/sites/:siteId/build');
   const publishMatch = useMatch('/sites/:siteId/publish');
-  const routeSiteId = editorMatch?.params.siteId ?? publishMatch?.params.siteId;
+  const routeSiteId = buildMatch?.params.siteId ?? publishMatch?.params.siteId;
 
   const selected: NavValue = useMemo(() => {
-    if (editorMatch) return 'editor';
+    if (buildMatch) return 'build';
     if (publishMatch) return 'publish';
     if (location.pathname.startsWith('/account')) return 'account';
     return 'sites';
-  }, [editorMatch, publishMatch, location.pathname]);
+  }, [buildMatch, publishMatch, location.pathname]);
 
   const go = (value: NavValue) => {
     const siteId = routeSiteId ?? lastSiteId();
@@ -132,10 +132,10 @@ export function AppShell() {
   return (
     <div className={styles.root}>
       <header className={styles.header}>
-        <div className={styles.brand} onClick={() => navigate('/sites')} role="link" aria-label="Sprout Sites home" tabIndex={0}
+        <div className={styles.brand} onClick={() => navigate('/sites')} role="link" aria-label="BuildFlow home" tabIndex={0}
           onKeyDown={(e) => e.key === 'Enter' && navigate('/sites')}>
-          <span className={styles.logo} aria-hidden="true">S</span>
-          <Subtitle1>Sprout Sites</Subtitle1>
+          <span className={styles.logo} aria-hidden="true">B</span>
+          <Subtitle1>BuildFlow</Subtitle1>
         </div>
         <Toolbar className={styles.headerActions} aria-label="Account and display">
           <Tooltip content={resolved === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} relationship="label">
@@ -184,8 +184,8 @@ export function AppShell() {
             <Tab value="sites" icon={<GridRegular />} aria-label="Sites Dashboard">
               <span className={styles.tabLabel}>Sites Dashboard</span>
             </Tab>
-            <Tab value="editor" icon={<EditRegular />} aria-label="Site Editor">
-              <span className={styles.tabLabel}>Site Editor</span>
+            <Tab value="build" icon={<SparkleRegular />} aria-label="Site Builder">
+              <span className={styles.tabLabel}>Site Builder</span>
             </Tab>
             <Tab value="publish" icon={<GlobeRegular />} aria-label="Publish & Preview">
               <span className={styles.tabLabel}>Publish &amp; Preview</span>
@@ -215,7 +215,7 @@ export function AppShell() {
 
       <Divider />
       <footer className={styles.footer}>
-        <Caption1>© Sprout Sites</Caption1>
+        <Caption1>© BuildFlow</Caption1>
         <Caption1>{footerNote}</Caption1>
       </footer>
     </div>

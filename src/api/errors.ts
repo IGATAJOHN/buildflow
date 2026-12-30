@@ -4,6 +4,8 @@ export type ApiErrorCode =
   | 'NOT_FOUND'
   | 'CONFLICT'
   | 'VALIDATION_FAILED'
+  | 'RATE_LIMITED'
+  | 'UNAVAILABLE'
   | 'NETWORK_ERROR'
   | 'INTERNAL_ERROR';
 

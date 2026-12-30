@@ -1,13 +1,16 @@
-import { useEffect } from 'react';
-import { Link as RouterLink, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { Body1, Button, Spinner, Title2, makeStyles, tokens } from '@fluentui/react-components';
 import { ArrowClockwiseRegular, GlobeErrorRegular } from '@fluentui/react-icons';
 import { api } from '../../api';
 import { isApiError } from '../../api/errors';
+import { GeneratedSiteFrame } from '../../components/GeneratedSiteFrame';
 import { SitePreview } from '../../components/SitePreview';
+import { listGeneratedPages } from '../../lib/generatedSite';
 import { useAsync } from '../../lib/useAsync';
 
 const useStyles = makeStyles({
+  frame: { display: 'block', width: '100%', height: '100dvh', border: 'none', backgroundColor: '#fff' },
   center: {
     minHeight: '100vh',
     display: 'grid',
@@ -23,12 +26,17 @@ const useStyles = makeStyles({
 export function PublicSitePage() {
   const { slug = '', pagePath } = useParams();
   const styles = useStyles();
+  const navigate = useNavigate();
+  const [hash, setHash] = useState('');
   const site = useAsync(() => api.getPublicSite(slug), [slug]);
 
   const pages = site.state.status === 'success' ? site.state.data.pages : [];
+  const files = site.state.data?.files;
+  const generatedPath = `${pagePath ?? 'index'}.html`;
+  const generatedPage = files && listGeneratedPages(files).find((p) => p.path === generatedPath);
   const page = pagePath ? pages.find((p) => p.path === pagePath) : pages.find((p) => p.isHome) ?? pages[0];
   const siteName = site.state.data?.name;
-  const pageTitle = page && !page.isHome ? page.title : undefined;
+  const pageTitle = generatedPage && pagePath ? generatedPage.title : page && !page.isHome ? page.title : undefined;
 
   useEffect(() => {
     if (siteName) document.title = pageTitle ? `${pageTitle} · ${siteName}` : siteName;
@@ -58,7 +66,7 @@ export function PublicSitePage() {
               : 'Please try again in a moment.'}
           </Body1>
           {notFound ? (
-            <RouterLink to="/sites">Build your own site with Sprout Sites</RouterLink>
+            <RouterLink to="/sites">Build your own site with BuildFlow</RouterLink>
           ) : (
             <Button icon={<ArrowClockwiseRegular />} onClick={site.reload}>
               Try again
@@ -70,6 +78,21 @@ export function PublicSitePage() {
   }
 
   const { name, theme } = site.state.data;
+  if (files && generatedPage) {
+    return (
+      <GeneratedSiteFrame
+        className={styles.frame}
+        title={name}
+        files={files}
+        location={{ path: generatedPath, hash }}
+        onNavigate={(next) => {
+          setHash(next.hash ?? '');
+          const target = next.path.replace(/\.html$/, '');
+          navigate(target === 'index' ? `/s/${slug}` : `/s/${slug}/${target}`);
+        }}
+      />
+    );
+  }
   if (!page) {
     return (
       <div className={styles.center}>

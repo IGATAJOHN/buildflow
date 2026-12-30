@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { renderApp } from '../../test/render';
+import { findDialogButton, renderApp } from '../../test/render';
 import { testApi } from '../../test/mockApi';
 
 vi.mock('../../api', async () => (await import('../../test/mockApi')).mockApiModule());
@@ -51,12 +51,12 @@ describe('Editing page sections', () => {
     await user.click(await screen.findByRole('option', { name: /Services/ }));
     await user.type(screen.getByRole('textbox', { name: /Heading/ }), '!');
     await user.click(screen.getByRole('button', { name: 'Delete section' }));
-    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
+    await user.click(await findDialogButton('Cancel'));
     expect(await kinds(NORTHLINE)).toContain('services');
 
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { hidden: true })).not.toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: 'Delete section' }));
-    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete section' }));
+    await user.click(await findDialogButton('Delete section'));
     await waitFor(() => expect(screen.queryByRole('option', { name: /Services/ })).not.toBeInTheDocument());
     expect(await kinds(NORTHLINE)).toEqual(['hero', 'contact']);
     expect(await screen.findByRole('button', { name: 'All changes saved' })).toBeDisabled();

@@ -1,11 +1,19 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { RepositoryError } from './errors.ts';
-import type { PageWithSections, PublishedSiteRecord, Site, SiteSnapshot } from './types.ts';
+import type {
+  ChatMessage,
+  PageWithSections,
+  PublishedSiteRecord,
+  Site,
+  SiteFiles,
+  SiteSnapshot,
+} from './types.ts';
 
 /** Data access used by the Edge Functions. Implementations must not leak drafts publicly. */
 export interface SiteRepository {
   getSite(siteId: string): Promise<Site | null>;
   getPagesWithSections(siteId: string): Promise<PageWithSections[]>;
+  getVersionFiles(versionId: string): Promise<SiteFiles>;
   setPublished(siteId: string, snapshot: SiteSnapshot, publishedAt: string): Promise<Site>;
   setUnpublished(siteId: string): Promise<Site>;
   /** Returns only a published site's snapshot (never draft data, never owner_id). */
@@ -14,8 +22,35 @@ export interface SiteRepository {
   ping(): Promise<void>;
 }
 
+export type StartedGeneration = { status: 'ok'; id: string } | { status: 'busy' } | {
+  status: 'limit';
+};
+
+/** Data access for the AI builder. */
+export interface BuilderRepository {
+  getVersionFiles(versionId: string): Promise<SiteFiles>;
+  /** The latest messages, oldest first. */
+  getRecentMessages(siteId: string): Promise<ChatMessage[]>;
+  startGeneration(input: {
+    ownerId: string;
+    siteId: string;
+    message: string;
+    ownerLimit: number;
+    platformLimit: number;
+  }): Promise<StartedGeneration>;
+  finishGeneration(input: {
+    id: string;
+    succeeded: boolean;
+    message: string;
+    summary: string;
+    files: SiteFiles | null;
+    inputTokens: number;
+    outputTokens: number;
+  }): Promise<void>;
+}
+
 const SITE_COLUMNS =
-  'id, owner_id, name, slug, description, status, theme, published_snapshot, published_at, created_at, updated_at';
+  'id, owner_id, name, slug, description, status, theme, current_version_id, published_snapshot, published_at, created_at, updated_at';
 const PAGE_COLUMNS =
   'id, site_id, title, path, position, is_home, sections(id, page_id, kind, heading, body, position, visible, data)';
 
@@ -32,7 +67,7 @@ function fail(operation: string, error: PostgrestErrorLike): never {
  * PostgREST-backed repository. Must be constructed with a service-role client: it runs
  * server-side only and enforces ownership in the handler (RLS is bypassed).
  */
-export class SupabaseSiteRepository implements SiteRepository {
+export class SupabaseSiteRepository implements SiteRepository, BuilderRepository {
   constructor(private readonly client: SupabaseClient) {}
 
   async getSite(siteId: string): Promise<Site | null> {
@@ -94,6 +129,56 @@ export class SupabaseSiteRepository implements SiteRepository {
       | null;
     if (!row?.published_snapshot || !row.published_at) return null;
     return { snapshot: row.published_snapshot, publishedAt: row.published_at };
+  }
+
+  async getVersionFiles(versionId: string): Promise<SiteFiles> {
+    const { data, error } = await this.client
+      .from('site_versions')
+      .select('files')
+      .eq('id', versionId)
+      .single();
+    if (error) fail('getVersionFiles', error);
+    return (data as { files: SiteFiles }).files;
+  }
+
+  async getRecentMessages(siteId: string): Promise<ChatMessage[]> {
+    const { data, error } = await this.client
+      .from('chat_messages')
+      .select('role, content')
+      .eq('site_id', siteId)
+      .order('created_at', { ascending: false })
+      .limit(12);
+    if (error) fail('getRecentMessages', error);
+    return ((data ?? []) as ChatMessage[]).reverse();
+  }
+
+  async startGeneration(
+    input: Parameters<BuilderRepository['startGeneration']>[0],
+  ): Promise<StartedGeneration> {
+    const { data, error } = await this.client.rpc('start_generation', {
+      p_owner_id: input.ownerId,
+      p_site_id: input.siteId,
+      p_message: input.message,
+      p_owner_limit: input.ownerLimit,
+      p_platform_limit: input.platformLimit,
+    });
+    if (error) fail('startGeneration', error);
+    return data as StartedGeneration;
+  }
+
+  async finishGeneration(
+    input: Parameters<BuilderRepository['finishGeneration']>[0],
+  ): Promise<void> {
+    const { error } = await this.client.rpc('finish_generation', {
+      p_generation_id: input.id,
+      p_succeeded: input.succeeded,
+      p_message: input.message,
+      p_summary: input.summary,
+      p_files: input.files,
+      p_input_tokens: input.inputTokens,
+      p_output_tokens: input.outputTokens,
+    });
+    if (error) fail('finishGeneration', error);
   }
 
   async ping(): Promise<void> {

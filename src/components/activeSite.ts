@@ -1,4 +1,4 @@
-const KEY = 'sprout:lastSiteId';
+const KEY = 'buildflow:lastSiteId';
 
 /** Remembers the last site opened so the sidebar can link straight back to it. */
 export function rememberSite(siteId: string): void {

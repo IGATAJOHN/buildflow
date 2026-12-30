@@ -20,6 +20,38 @@ export interface SiteSummary {
   theme: SiteTheme;
   updatedAt: string;
   publishedAt: string | null;
+  /** Null until the AI builder has produced a version. */
+  currentVersionId: string | null;
+}
+
+/** Generated site files by name, e.g. `index.html`. */
+export type SiteFiles = Record<string, string>;
+
+export interface SiteVersion {
+  id: string;
+  number: number;
+  summary: string;
+  createdAt: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  /** The version this reply produced, if it changed the site. */
+  versionId: string | null;
+  createdAt: string;
+}
+
+/** Everything the chat builder shows for one site. */
+export interface BuilderState {
+  site: SiteSummary;
+  /** Oldest first. */
+  messages: ChatMessage[];
+  /** Newest first. */
+  versions: SiteVersion[];
+  /** The current version's files, or null before the first one. */
+  files: SiteFiles | null;
 }
 
 export type SectionKind = 'hero' | 'services' | 'contact' | 'text';
@@ -58,6 +90,8 @@ export interface Page {
 export interface SiteContent {
   site: SiteSummary;
   pages: Page[];
+  /** The current AI-built version, which replaces the pages; null for section-based sites. */
+  files: SiteFiles | null;
 }
 
 export interface CreateSiteInput {
@@ -116,6 +150,8 @@ export interface PublicSite {
   name: string;
   theme: SiteTheme;
   pages: PublicPage[];
+  /** Present for AI-built sites, which have no `pages`. */
+  files?: SiteFiles;
   publishedAt: string;
 }
 

@@ -38,6 +38,11 @@ policy = "per_worker"
 verify_jwt = true
 import_map = "./functions/deno.json"
 
+# Owner-only: runs the AI builder for one chat message.
+[functions.generate-site]
+verify_jwt = true
+import_map = "./functions/deno.json"
+
 # Public visitors read published snapshots without signing in.
 [functions.public-site]
 verify_jwt = false

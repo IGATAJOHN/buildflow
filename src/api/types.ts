@@ -1,6 +1,7 @@
 import type {
   ActivityEvent,
   AuthSession,
+  BuilderState,
   CreateAccountInput,
   CreatePageInput,
   CreateSiteInput,
@@ -12,6 +13,7 @@ import type {
   Section,
   SectionKind,
   SiteContent,
+  SiteFiles,
   SiteSummary,
   UpdateProfileInput,
   UpdateSectionInput,
@@ -56,6 +58,18 @@ export interface ApiClient {
   /** `sectionIds` lists every section of the page in its new order. */
   reorderSections(pageId: string, sectionIds: string[]): Promise<void>;
   createPage(siteId: string, input: CreatePageInput): Promise<Page>;
+
+  // AI builder
+  getBuilder(siteId: string): Promise<BuilderState>;
+  getVersionFiles(versionId: string): Promise<SiteFiles>;
+  /**
+   * Sends a chat message and resolves when the site has been updated or the reply explains why not.
+   * Either way the outcome is in the chat. Rejects only when the message wasn't accepted, or with
+   * NETWORK_ERROR when the connection dropped (the server carries on).
+   */
+  sendPrompt(siteId: string, message: string, onProgress: (label: string) => void): Promise<void>;
+  /** Makes an earlier version current again, as a new version. */
+  restoreVersion(versionId: string): Promise<void>;
 
   // Publishing
   publishSite(siteId: string, publish: boolean): Promise<PublishResult>;

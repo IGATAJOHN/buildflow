@@ -7,11 +7,11 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { type AuthVerifier, SupabaseAuthVerifier } from './auth.ts';
 import { type AppConfig, getConfig } from './config.ts';
 import { consoleJsonLogger, type Logger } from './http.ts';
-import { type SiteRepository, SupabaseSiteRepository } from './repository.ts';
+import { SupabaseSiteRepository } from './repository.ts';
 
 export interface AppDeps {
   config: AppConfig;
-  repository: SiteRepository;
+  repository: SupabaseSiteRepository;
   auth: AuthVerifier;
   logger: Logger;
 }

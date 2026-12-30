@@ -43,6 +43,12 @@ export function loadConfig(env: EnvReader = denoEnv): AppConfig {
   };
 }
 
+/** Parses a positive whole number, using the fallback when unset or invalid. */
+export function positiveInt(value: string | undefined, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
 let cached: AppConfig | undefined;
 
 /** Loads configuration once per isolate. */

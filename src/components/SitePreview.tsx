@@ -235,7 +235,7 @@ export function SitePreview({ name, theme, sections, nav, compact, bare, classNa
           )}
         </section>
       ))}
-      {!compact && <footer className={styles.footer}>© {name} · Built with Sprout Sites</footer>}
+      {!compact && <footer className={styles.footer}>© {name} · Built with BuildFlow</footer>}
     </div>
   );
 }

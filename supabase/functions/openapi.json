@@ -18,6 +18,63 @@
     { "name": "rest", "description": "PostgREST, RLS-protected (reference only)" }
   ],
   "paths": {
+    "/functions/v1/generate-site": {
+      "options": {
+        "tags": ["functions"],
+        "summary": "CORS preflight",
+        "security": [],
+        "responses": { "204": { "description": "CORS headers" } }
+      },
+      "post": {
+        "tags": ["functions"],
+        "operationId": "generateSite",
+        "summary": "Build or change a site from a chat message",
+        "description": "Answers with server-sent events: `progress` { label } while working, then `done` {} or `failed` { message }. The outcome is also stored in the chat, and work continues if the client disconnects.",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/GenerateSiteRequest" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Event stream",
+            "content": { "text/event-stream": { "schema": { "type": "string" } } }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error",
+            "description": "Missing or invalid bearer token (UNAUTHORIZED)"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Caller does not own the site (FORBIDDEN)"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Site not found (NOT_FOUND)"
+          },
+          "405": { "$ref": "#/components/responses/Error", "description": "METHOD_NOT_ALLOWED" },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Still working on the last message (CONFLICT)"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error",
+            "description": "Invalid body (VALIDATION_FAILED)"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error",
+            "description": "Daily message limit reached (RATE_LIMITED)"
+          },
+          "500": { "$ref": "#/components/responses/Error", "description": "INTERNAL_ERROR" },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "No API key configured (UNAVAILABLE)"
+          }
+        }
+      }
+    },
     "/functions/v1/publish-site": {
       "options": {
         "tags": ["functions"],
@@ -355,7 +412,10 @@
           "NOT_FOUND",
           "VALIDATION_FAILED",
           "METHOD_NOT_ALLOWED",
-          "INTERNAL_ERROR"
+          "INTERNAL_ERROR",
+          "CONFLICT",
+          "RATE_LIMITED",
+          "UNAVAILABLE"
         ]
       },
       "ErrorResponse": {
@@ -476,6 +536,14 @@
           }
         }
       },
+      "GenerateSiteRequest": {
+        "type": "object",
+        "required": ["siteId", "message"],
+        "properties": {
+          "siteId": { "type": "string", "format": "uuid" },
+          "message": { "type": "string", "minLength": 1, "maxLength": 4000 }
+        }
+      },
       "PublishSiteRequest": {
         "type": "object",
         "required": ["siteId", "publish"],
@@ -502,6 +570,11 @@
           "name": { "type": "string" },
           "theme": { "$ref": "#/components/schemas/Theme" },
           "pages": { "type": "array", "items": { "$ref": "#/components/schemas/SnapshotPage" } },
+          "files": {
+            "type": "object",
+            "description": "Generated HTML, CSS and JavaScript by file name. Absent for section-based sites.",
+            "additionalProperties": { "type": "string" }
+          },
           "publishedAt": { "type": "string", "format": "date-time" }
         }
       },
@@ -539,6 +612,7 @@
           "status": { "type": "string", "enum": ["draft", "published"] },
           "theme": { "$ref": "#/components/schemas/Theme" },
           "published_at": { "type": ["string", "null"], "format": "date-time" },
+          "current_version_id": { "type": ["string", "null"], "format": "uuid" },
           "created_at": { "type": "string", "format": "date-time" },
           "updated_at": { "type": "string", "format": "date-time" }
         }

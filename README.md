@@ -1,7 +1,7 @@
-# Sprout Sites
+# BuildFlow
 
-A template-driven website builder: business owners sign in, edit small-business sites with built-in
-sections and themes, preview them, and publish or unpublish a public site at a platform slug.
+An AI website builder: people describe the site they want in a chat, watch it appear in a live
+preview, ask for changes, go back to earlier versions, and publish at a platform slug.
 
 - **Frontend**: React 19 + Vite + Fluent UI v9 (repo root, `src/`)
 - **Backend**: Supabase Auth, PostgreSQL (RLS), and TypeScript Edge Functions on Deno (`supabase/`)
@@ -9,6 +9,20 @@ sections and themes, preview them, and publish or unpublish a public site at a p
 The frontend uses Supabase Auth, PostgREST, and Edge Functions through the `ApiClient` seam in
 `src/api/`. Row-level security scopes private data to the signed-in owner; public site reads use the
 `public-site` function.
+
+## How the builder works
+
+1. The chat (`/sites/:id/build`) posts a message to the `generate-site` function, which checks
+   ownership and daily limits, then asks Claude to write or edit the site's HTML, CSS and JavaScript.
+2. A successful change is stored as a new version. Failed requests leave the site as it was.
+   Restoring an old version copies it to a new one, so history is never lost.
+3. Publishing copies the current version. Later changes stay private until the next publish.
+
+Generated code is untrusted. It only runs in a sandboxed iframe **without** `allow-same-origin` and
+with a strict content policy (`src/lib/generatedSite.ts`), so it can't reach the user's session.
+
+Sites made before the chat builder have no versions; they still publish from their sections, and the
+section editor remains at `/sites/:id/editor`.
 
 ## Commands
 
@@ -31,6 +45,16 @@ The frontend uses Supabase Auth, PostgREST, and Edge Functions through the `ApiC
 The local Supabase config disables email confirmation for signup. UI tests use an isolated fake API
 in `src/test/mockApi.ts`; the app itself never falls back to mock data.
 
+## AI builder setup
+
+`generate-site` needs an Anthropic API key, kept only on the server. Requests cost money, so set a
+spending limit on the key's workspace. Without a key, the chat says the builder isn't set up.
+
+- Local: set `ANTHROPIC_API_KEY` in `supabase/functions/.env` (see `.env.example`, which also lists
+  the daily limits and the time limit).
+- Hosted: `npx supabase secrets set ANTHROPIC_API_KEY=...`, then apply the migrations before
+  deploying the functions.
+
 ## Layout
 
 ```
@@ -38,10 +62,11 @@ src/
   api/          ApiClient interface, live Supabase implementation, swap point (index.ts)
   app/          App root, Fluent theme (brand ramp from #176B68), dark mode, auth provider
   components/   App shell, site preview renderer, shared states, dialogs
-  features/     sites (dashboard), editor, publishing (+ public site), account (+ sign-in)
-  lib/          slug rules, publish checks, Supabase client/types, formatting, useAsync
+  features/     sites (dashboard), builder (chat, preview, versions), editor (older sites),
+                publishing (+ public site), account (+ sign-in)
+  lib/          generated page rendering, slug rules, publish checks, Supabase client/types, formatting, useAsync
   routes/       Route table and auth guard
 supabase/
-  functions/    publish-site, public-site, health (+ _shared, tests, openapi.json)
+  functions/    generate-site (AI builder), publish-site, public-site, health (+ _shared, tests, openapi.json)
   SCHEMA.md     Table/RLS contract for the migrations
 ```

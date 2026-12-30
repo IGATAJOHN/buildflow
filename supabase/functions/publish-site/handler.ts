@@ -42,12 +42,16 @@ export function createHandler(deps: PublishSiteDeps): (req: Request) => Promise<
 
       let updated: Site;
       if (publish) {
-        const pages = await deps.repository.getPagesWithSections(site.id);
-        const checks = runPublishChecks(site, pages);
+        // Sites made with the AI builder publish their current version; others publish sections.
+        const files = site.current_version_id
+          ? await deps.repository.getVersionFiles(site.current_version_id)
+          : undefined;
+        const pages = files ? [] : await deps.repository.getPagesWithSections(site.id);
+        const checks = runPublishChecks(site, pages, files);
         if (!allChecksPassed(checks)) {
           throw new ValidationError('Site is not ready to publish.', { checks });
         }
-        const snapshot = buildSnapshot(site, pages);
+        const snapshot = { ...buildSnapshot(site, pages), ...(files ? { files } : {}) };
         updated = await deps.repository.setPublished(site.id, snapshot, clock().toISOString());
       } else {
         updated = await deps.repository.setUnpublished(site.id);

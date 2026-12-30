@@ -21,6 +21,11 @@ export const publishRequestSchema = z.object({
   publish: z.boolean(),
 });
 
+export const generateRequestSchema = z.object({
+  siteId: z.string().uuid(),
+  message: z.string().trim().min(1).max(4000),
+});
+
 export const publicSiteQuerySchema = z.object({ slug: slugSchema });
 
 export interface ValidationIssue {
