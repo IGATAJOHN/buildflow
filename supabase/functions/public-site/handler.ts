@@ -30,7 +30,10 @@ export function createHandler(deps: PublicSiteDeps): (req: Request) => Promise<R
         ...(record.snapshot.files ? { files: record.snapshot.files } : {}),
         publishedAt: record.publishedAt,
       };
-      return jsonResponse(body, 200, { 'Cache-Control': 'public, max-age=0, must-revalidate' });
+      // The CDN in front may reuse this for a minute, so publishing can take that long to show.
+      return jsonResponse(body, 200, {
+        'Cache-Control': 'public, max-age=0, s-maxage=60, must-revalidate',
+      });
     },
   );
 }

@@ -42,6 +42,11 @@ Deno.test('public-site: 200 returns only the published snapshot', async () => {
   const { handler } = setup();
   const res = await handler(get('?slug=northline-cycle-repair'));
   assertEquals(res.status, 200);
+  // Cached by the CDN for a minute, never by browsers.
+  assertEquals(
+    res.headers.get('Cache-Control'),
+    'public, max-age=0, s-maxage=60, must-revalidate',
+  );
   assertEquals(res.headers.get('Access-Control-Allow-Origin'), 'https://app.example');
   assertEquals(res.headers.get('Vary'), 'Origin');
 

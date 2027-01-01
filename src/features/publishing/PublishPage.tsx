@@ -136,7 +136,7 @@ export function PublishPage() {
       activity.reload();
       setResult(
         publish
-          ? { intent: 'success', title: 'Your site is live', text: `Visitors can now see the latest version at ${res.slug}.` }
+          ? { intent: 'success', title: 'Your site is live', text: `Visitors will see the latest version at ${res.slug} within a minute.` }
           : { intent: 'success', title: 'Your site is offline', text: 'The public address now shows nothing. Your draft is safe.' },
       );
     } catch (error) {

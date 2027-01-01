@@ -4,6 +4,10 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
+    {
+      "source": "/api/public-site",
+      "destination": "https://jyautbzjoknwjryohwnf.supabase.co/functions/v1/public-site?forceFunctionRegion=eu-west-1"
+    },
     { "source": "/((?!assets/).*)", "destination": "/index.html" }
   ],
   "headers": [

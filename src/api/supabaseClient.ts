@@ -215,19 +215,11 @@ async function throwFunctionError(error: Error): Promise<never> {
   throw new ApiError('NETWORK_ERROR', 'The request could not reach the server.');
 }
 
+/** Goes through our own address (see vercel.json), which caches sites and needs no CORS preflight. */
 async function publicSiteRequest(slug: string): Promise<PublicSite> {
-  const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
-  const url = (import.meta.env.VITE_SUPABASE_URL || window.location.origin).replace(/\/+$/, '');
-  if (!key) throw new ApiError('INTERNAL_ERROR', 'Supabase is not configured.');
-
   let response: Response;
   try {
-    response = await fetch(`${url}/functions/v1/public-site?slug=${encodeURIComponent(slug)}`, {
-      headers: {
-        apikey: key,
-        Authorization: `Bearer ${key}`,
-      },
-    });
+    response = await fetch(`/api/public-site?slug=${encodeURIComponent(slug)}`);
   } catch {
     throw new ApiError('NETWORK_ERROR', 'This site is temporarily unavailable.');
   }
