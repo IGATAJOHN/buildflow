@@ -31,6 +31,7 @@ import { rememberSite } from '../../components/activeSite';
 import { EmptyState, ErrorState, LoadingCards } from '../../components/states';
 import { countCredits, formatDateTime } from '../../lib/format';
 import { listGeneratedPages } from '../../lib/generatedSite';
+import { clearIdea, readIdea } from '../../lib/idea';
 import { GithubButton } from '../github/GithubButton';
 import { useAsync } from '../../lib/useAsync';
 import type { SiteFiles, SiteVersion } from '../../types/domain';
@@ -123,6 +124,12 @@ function Builder({ siteId }: { siteId: string }) {
     return () => clearInterval(timer);
   }, [waiting, abandoned, refresh]);
 
+  // Start a new site with what the person typed on the landing page. They still press send.
+  const isNew = data?.messages.length === 0;
+  useEffect(() => {
+    if (isNew) setText((current) => current || readIdea());
+  }, [isNew]);
+
   const messageCount = data?.messages.length ?? 0;
   useEffect(() => {
     const list = messagesRef.current;
@@ -158,6 +165,7 @@ function Builder({ siteId }: { siteId: string }) {
     const message = raw.trim();
     if (!message || busy || outOfCredits) return;
     setText('');
+    clearIdea();
     setError(undefined);
     setViewing(undefined);
     setSending({ message, label: 'Sending' });

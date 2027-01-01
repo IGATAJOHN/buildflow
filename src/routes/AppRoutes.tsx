@@ -1,12 +1,13 @@
 import { lazy, Suspense, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { PageLoading } from '../components/PageLoading';
 import { PageTransition } from '../components/PageTransition';
 import { CreateAccountPage } from '../features/account/CreateAccountPage';
 import { LoginPage } from '../features/account/LoginPage';
+import { LandingPage } from '../features/landing/LandingPage';
 import { RequireAuth } from './RequireAuth';
 
-// Downloaded when first opened, so the sign-in page doesn't wait for the builder and the rest.
+// Downloaded when first opened, so the landing and sign-in pages don't wait for the builder and the rest.
 const AppShell = lazy(() => import('../components/AppShell').then((m) => ({ default: m.AppShell })));
 const AccountPage = lazy(() => import('../features/account/AccountPage').then((m) => ({ default: m.AccountPage })));
 const CreditsPage = lazy(() => import('../features/billing/CreditsPage').then((m) => ({ default: m.CreditsPage })));
@@ -28,6 +29,7 @@ export function AppRoutes() {
   return (
     <Suspense fallback={<PageLoading fullScreen />}>
       <Routes>
+        <Route index element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/create-account" element={<CreateAccountPage />} />
         <Route path="/s/:slug/:pagePath?" element={<PublicSitePage />} />
@@ -38,7 +40,6 @@ export function AppRoutes() {
             </RequireAuth>
           }
         >
-          <Route index element={<Navigate to="/sites" replace />} />
           <Route path="/sites" element={<Animated><SitesDashboardPage /></Animated>} />
           <Route path="/sites/:siteId/build" element={<Animated><BuilderPage /></Animated>} />
           {/* The earlier section editor. No longer linked; the AI builder replaces it. */}
