@@ -1,8 +1,9 @@
-import type { CSSProperties } from 'react';
+import { useRef, type CSSProperties } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { CallRegular, CheckmarkCircleRegular, LocationRegular, MailRegular } from '@fluentui/react-icons';
 import { themeAccents, themePresets } from '../lib/themePresets';
-import type { PublicSection, SiteTheme } from '../types/domain';
+import type { PublicPage, PublicSection, SiteTheme } from '../types/domain';
 
 /**
  * Renders a business site the way visitors will see it. Used for the editor's live preview,
@@ -31,7 +32,18 @@ const useStyles = makeStyles({
     fontWeight: 700,
     letterSpacing: '-0.01em',
   },
-  navLinks: { display: 'flex', gap: '16px', fontWeight: 500, fontSize: '13px', color: 'var(--site-muted)' },
+  navLinks: { display: 'flex', flexWrap: 'wrap', gap: '6px 16px', fontWeight: 500, fontSize: '13px', color: 'var(--site-muted)' },
+  navLink: {
+    padding: '2px 0',
+    border: 'none',
+    background: 'none',
+    font: 'inherit',
+    color: 'inherit',
+    textDecoration: 'none',
+    cursor: 'pointer',
+    ':hover': { textDecoration: 'underline' },
+  },
+  navLinkCurrent: { color: 'var(--site-ink)', fontWeight: 700 },
   hero: {
     position: 'relative',
     padding: '48px 24px 44px',
@@ -64,8 +76,12 @@ const useStyles = makeStyles({
     borderRadius: '999px',
     backgroundColor: 'var(--site-accent)',
     color: 'var(--site-on-accent)',
+    fontFamily: 'inherit',
     fontWeight: 600,
     fontSize: '13px',
+    border: 'none',
+    textDecoration: 'none',
+    cursor: 'pointer',
   },
   block: { padding: '28px 24px', borderTop: '1px solid rgba(0,0,0,0.05)' },
   blockTitle: { margin: '0 0 6px', fontSize: '20px', letterSpacing: '-0.01em' },
@@ -97,11 +113,17 @@ const useStyles = makeStyles({
   compactBody: { fontSize: '12px' },
 });
 
+/** Page navigation: real links on the public site (`href`), or page switching in previews (`onSelect`). */
+export type SiteNav = { pages: PublicPage[]; currentPath: string } & (
+  | { href: (page: PublicPage) => string }
+  | { onSelect: (page: PublicPage) => void }
+);
+
 export interface SitePreviewProps {
   name: string;
   theme: SiteTheme;
   sections: PublicSection[];
-  pageTitles?: string[];
+  nav?: SiteNav;
   /** Small, non-interactive thumbnail (hero only). */
   compact?: boolean;
   /** Full-bleed, for the public site route. */
@@ -109,7 +131,7 @@ export interface SitePreviewProps {
   className?: string;
 }
 
-export function SitePreview({ name, theme, sections, pageTitles = [], compact, bare, className }: SitePreviewProps) {
+export function SitePreview({ name, theme, sections, nav, compact, bare, className }: SitePreviewProps) {
   const styles = useStyles();
   const preset = themePresets[theme.preset];
   const accent = themeAccents[theme.accent];
@@ -127,16 +149,36 @@ export function SitePreview({ name, theme, sections, pageTitles = [], compact, b
   const hero = sections.find((s) => s.kind === 'hero');
   const rest = compact ? [] : sections.filter((s) => s !== hero);
 
+  // "Visit us" leads to the contact details: on this page if present, otherwise on another page.
+  const contactRef = useRef<HTMLElement>(null);
+  const contactIndex = rest.findIndex((s) => s.kind === 'contact');
+  const contactPage = nav?.pages.find((p) => p.path !== nav.currentPath && p.sections.some((s) => s.kind === 'contact'));
+
+  const pageLink = (page: PublicPage, label: string, linkClass: string, current?: boolean) => {
+    if (!nav) return null;
+    const props = { className: linkClass, 'aria-current': current ? ('page' as const) : undefined };
+    return 'href' in nav ? (
+      <RouterLink key={page.path} to={nav.href(page)} {...props}>
+        {label}
+      </RouterLink>
+    ) : (
+      <button key={page.path} type="button" onClick={() => nav.onSelect(page)} {...props}>
+        {label}
+      </button>
+    );
+  };
+
   return (
     <div className={mergeClasses(styles.frame, bare && styles.bare, className)} style={vars} data-testid="site-preview">
       {!compact && (
         <nav className={styles.nav} aria-label={`${name} navigation`}>
           <span>{name}</span>
-          {pageTitles.length > 1 && (
+          {nav && nav.pages.length > 1 && (
             <span className={styles.navLinks}>
-              {pageTitles.map((title) => (
-                <span key={title}>{title}</span>
-              ))}
+              {nav.pages.map((page) => {
+                const current = page.path === nav.currentPath;
+                return pageLink(page, page.title, mergeClasses(styles.navLink, current && styles.navLinkCurrent), current);
+              })}
             </span>
           )}
         </nav>
@@ -147,10 +189,16 @@ export function SitePreview({ name, theme, sections, pageTitles = [], compact, b
           {hero?.heading ?? name}
         </h2>
         {hero?.body && <p className={mergeClasses(styles.heroBody, compact && styles.compactBody)}>{hero.body}</p>}
-        {!compact && <span className={styles.heroCta}>Visit us</span>}
+        {contactIndex >= 0 ? (
+          <button type="button" className={styles.heroCta} onClick={() => contactRef.current?.scrollIntoView({ behavior: 'smooth' })}>
+            Visit us
+          </button>
+        ) : (
+          !compact && contactPage && pageLink(contactPage, 'Visit us', styles.heroCta)
+        )}
       </header>
       {rest.map((section, index) => (
-        <section key={`${section.kind}-${index}`} className={styles.block}>
+        <section key={`${section.kind}-${index}`} ref={index === contactIndex ? contactRef : undefined} className={styles.block}>
           <h3 className={styles.blockTitle}>{section.heading}</h3>
           {section.body && <p className={styles.blockBody}>{section.body}</p>}
           {section.kind === 'services' && section.data.items && section.data.items.length > 0 && (
@@ -187,7 +235,7 @@ export function SitePreview({ name, theme, sections, pageTitles = [], compact, b
           )}
         </section>
       ))}
-      {!compact && <footer className={styles.footer}>© {name} · Built with Sprout Sites</footer>}
+      {!compact && <footer className={styles.footer}>© {name} · Built with PageZuri</footer>}
     </div>
   );
 }

@@ -24,17 +24,17 @@ describe('Authentication', () => {
 
   it('validates and rejects bad credentials, then signs in', async () => {
     const user = await signOutFromAccount();
-    await user.click(screen.getByRole('button', { name: 'Sign in to Sprout Sites' }));
+    await user.click(screen.getByRole('button', { name: 'Sign in to PageZuri' }));
     expect(screen.getByText('Enter your email address.')).toBeInTheDocument();
 
     await user.type(screen.getByRole('textbox', { name: /Email/ }), 'morgan@northlinecycle.example');
     await user.type(screen.getByLabelText(/Password/), 'wrong-password');
-    await user.click(screen.getByRole('button', { name: 'Sign in to Sprout Sites' }));
+    await user.click(screen.getByRole('button', { name: 'Sign in to PageZuri' }));
     expect(await screen.findByText(/not recognized/)).toBeInTheDocument();
 
     await user.clear(screen.getByLabelText(/Password/));
     await user.type(screen.getByLabelText(/Password/), 'northline-demo-1');
-    await user.click(screen.getByRole('button', { name: 'Sign in to Sprout Sites' }));
+    await user.click(screen.getByRole('button', { name: 'Sign in to PageZuri' }));
     expect(await screen.findByRole('heading', { name: 'Your account' })).toBeInTheDocument();
   });
 

@@ -1,13 +1,18 @@
-import type { Page, PublishCheck, SiteSummary } from '../types/domain';
+import type { Page, PublishCheck, SiteFiles, SiteSummary } from '../types/domain';
 import { isValidSlug } from './slug';
 
 /**
  * Client-side mirror of the publish-site Edge Function checks
  * (supabase/functions/_shared/publishing.ts). The server remains authoritative.
  */
-export function runPublishChecks(site: Pick<SiteSummary, 'name' | 'slug'>, pages: Page[]): PublishCheck[] {
+export function runPublishChecks(
+  site: Pick<SiteSummary, 'name' | 'slug'>,
+  pages: Page[],
+  files: SiteFiles | null = null,
+): PublishCheck[] {
   const home = [...pages].sort((a, b) => a.position - b.position).find((p) => p.isHome);
   const visible = home?.sections.filter((s) => s.visible && s.heading.trim().length > 0) ?? [];
+  const generatedHome = Boolean(files?.['index.html']?.trim());
   const nameOk = site.name.trim().length > 0;
   const slugOk = isValidSlug(site.slug);
 
@@ -22,16 +27,20 @@ export function runPublishChecks(site: Pick<SiteSummary, 'name' | 'slug'>, pages
     {
       id: 'home-page',
       label: 'Home page',
-      value: home ? home.title : 'Missing',
+      value: files ? (generatedHome ? 'Home' : 'Missing') : home ? home.title : 'Missing',
       requirement: 'A home page exists',
-      passed: Boolean(home),
+      passed: files ? generatedHome : Boolean(home),
     },
     {
       id: 'home-content',
       label: 'Home page content',
-      value: visible.length > 0 ? describeSections(visible.map((s) => s.kind)) : 'No visible sections',
-      requirement: 'At least one visible section',
-      passed: visible.length > 0,
+      value: files
+        ? `${Object.keys(files).filter((path) => path.endsWith('.html')).length} page(s) built`
+        : visible.length > 0
+          ? describeSections(visible.map((s) => s.kind))
+          : 'No visible sections',
+      requirement: files ? 'The home page has content' : 'At least one visible section',
+      passed: files ? generatedHome : visible.length > 0,
     },
     {
       id: 'slug-format',

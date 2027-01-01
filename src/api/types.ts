@@ -1,16 +1,21 @@
 import type {
   ActivityEvent,
   AuthSession,
+  Billing,
+  BuilderState,
   CreateAccountInput,
   CreatePageInput,
   CreateSiteInput,
+  GithubState,
   Credentials,
   OwnerProfile,
   Page,
   PublicSite,
   PublishResult,
   Section,
+  SectionKind,
   SiteContent,
+  SiteFiles,
   SiteSummary,
   UpdateProfileInput,
   UpdateSectionInput,
@@ -30,7 +35,7 @@ import type {
  *   publishSite    → POST /functions/v1/publish-site
  *   getPublicSite  → GET  /functions/v1/public-site?slug={slug}
  * Additional data the UI renders (PostgREST on pages/sections, Supabase Auth user):
- *   getSiteContent, updateSection, createPage, listActivity, getCurrentUser, updateProfile, signOut
+ *   getSiteContent, updateSection, createSection, deleteSection, reorderSections, createPage, listActivity, getCurrentUser, updateProfile, signOut
  */
 export interface ApiClient {
   // Auth
@@ -49,7 +54,42 @@ export interface ApiClient {
 
   // Draft content
   updateSection(sectionId: string, input: UpdateSectionInput): Promise<Section>;
+  /** Adds a section with starter content. A page can have one hero, which is always first. */
+  createSection(pageId: string, kind: SectionKind): Promise<Section>;
+  deleteSection(sectionId: string): Promise<void>;
+  /** `sectionIds` lists every section of the page in its new order. */
+  reorderSections(pageId: string, sectionIds: string[]): Promise<void>;
   createPage(siteId: string, input: CreatePageInput): Promise<Page>;
+
+  // AI builder
+  getBuilder(siteId: string): Promise<BuilderState>;
+  getVersionFiles(versionId: string): Promise<SiteFiles>;
+  /**
+   * Sends a chat message and resolves when the site has been updated or the reply explains why not.
+   * Either way the outcome is in the chat. Rejects only when the message wasn't accepted, or with
+   * NETWORK_ERROR when the connection dropped (the server carries on).
+   */
+  sendPrompt(siteId: string, message: string, onProgress: (label: string) => void): Promise<void>;
+  /** Makes an earlier version current again, as a new version. */
+  restoreVersion(versionId: string): Promise<void>;
+
+  // Credits
+  getBilling(): Promise<Billing>;
+  /** Starts buying a pack. Returns the address of Paystack's checkout page. */
+  startCheckout(packId: string): Promise<string>;
+  /** Checks a payment after returning from Paystack, and adds its credits if it went through. */
+  confirmPayment(reference: string): Promise<{ paid: boolean; credits: number }>;
+
+  // GitHub
+  getGithub(siteId: string): Promise<GithubState>;
+  /** Returns the address on GitHub to sign in, or with `install` to choose repositories. */
+  connectGithub(siteId?: string, install?: boolean): Promise<string>;
+  /** Completes a sign-in. Returns the site it was started from. */
+  finishGithub(code: string, state: string): Promise<string | null>;
+  linkGithub(siteId: string, repoId: number): Promise<void>;
+  /** `prefer` settles files that were changed in both places. Does nothing for unlinked sites. */
+  syncGithub(siteId: string, prefer?: 'github' | 'pagezuri'): Promise<void>;
+  unlinkGithub(siteId: string): Promise<void>;
 
   // Publishing
   publishSite(siteId: string, publish: boolean): Promise<PublishResult>;

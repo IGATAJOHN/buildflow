@@ -21,6 +21,50 @@ export const publishRequestSchema = z.object({
   publish: z.boolean(),
 });
 
+export const generateRequestSchema = z.object({
+  siteId: z.string().uuid(),
+  message: z.string().trim().min(1).max(4000),
+});
+
+export const checkoutRequestSchema = z.object({ packId: z.string().min(1).max(40) });
+
+export const confirmPaymentSchema = z.object({ reference: z.string().min(1).max(100) });
+
+export const paystackEventSchema = z.object({
+  event: z.string(),
+  data: z.object({ reference: z.string().max(100).optional() }),
+});
+
+export const githubRequestSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('connect'),
+    siteId: z.string().uuid().optional(),
+    install: z.boolean().optional(),
+  }),
+  z.object({
+    action: z.literal('finish'),
+    code: z.string().min(1).max(200),
+    state: z.string().min(1).max(200),
+  }),
+  z.object({
+    action: z.literal('link'),
+    siteId: z.string().uuid(),
+    repoId: z.number().int().positive(),
+  }),
+  z.object({
+    action: z.literal('sync'),
+    siteId: z.string().uuid(),
+    prefer: z.enum(['github', 'pagezuri']).optional(),
+  }),
+  z.object({ action: z.literal('unlink'), siteId: z.string().uuid() }),
+]);
+
+export const githubPushSchema = z.object({
+  ref: z.string(),
+  repository: z.object({ id: z.number(), default_branch: z.string() }),
+  installation: z.object({ id: z.number() }).optional(),
+});
+
 export const publicSiteQuerySchema = z.object({ slug: slugSchema });
 
 export interface ValidationIssue {

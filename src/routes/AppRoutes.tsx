@@ -5,7 +5,10 @@ import { PageTransition } from '../components/PageTransition';
 import { AccountPage } from '../features/account/AccountPage';
 import { CreateAccountPage } from '../features/account/CreateAccountPage';
 import { LoginPage } from '../features/account/LoginPage';
+import { CreditsPage } from '../features/billing/CreditsPage';
+import { BuilderPage } from '../features/builder/BuilderPage';
 import { SiteEditorPage } from '../features/editor/SiteEditorPage';
+import { GithubReturnPage } from '../features/github/GithubReturnPage';
 import { PublicSitePage } from '../features/publishing/PublicSitePage';
 import { PublishPage } from '../features/publishing/PublishPage';
 import { SitesDashboardPage } from '../features/sites/SitesDashboardPage';
@@ -23,7 +26,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/create-account" element={<CreateAccountPage />} />
-      <Route path="/s/:slug" element={<PublicSitePage />} />
+      <Route path="/s/:slug/:pagePath?" element={<PublicSitePage />} />
       <Route
         element={
           <RequireAuth>
@@ -33,8 +36,12 @@ export function AppRoutes() {
       >
         <Route index element={<Navigate to="/sites" replace />} />
         <Route path="/sites" element={<Animated><SitesDashboardPage /></Animated>} />
+        <Route path="/sites/:siteId/build" element={<Animated><BuilderPage /></Animated>} />
+        {/* The earlier section editor. No longer linked; the AI builder replaces it. */}
         <Route path="/sites/:siteId/editor" element={<Animated><SiteEditorPage /></Animated>} />
         <Route path="/sites/:siteId/publish" element={<Animated><PublishPage /></Animated>} />
+        <Route path="/credits" element={<Animated><CreditsPage /></Animated>} />
+        <Route path="/github" element={<Animated><GithubReturnPage /></Animated>} />
         <Route path="/account" element={<Animated><AccountPage /></Animated>} />
         <Route path="*" element={<Animated><NotFoundPage /></Animated>} />
       </Route>

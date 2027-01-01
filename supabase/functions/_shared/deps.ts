@@ -7,11 +7,15 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { type AuthVerifier, SupabaseAuthVerifier } from './auth.ts';
 import { type AppConfig, getConfig } from './config.ts';
 import { consoleJsonLogger, type Logger } from './http.ts';
-import { type SiteRepository, SupabaseSiteRepository } from './repository.ts';
+import { SupabaseGithubStore } from './github/store.ts';
+import { SupabasePurchaseRepository } from './billing/purchases.ts';
+import { SupabaseSiteRepository } from './repository.ts';
 
 export interface AppDeps {
   config: AppConfig;
-  repository: SiteRepository;
+  repository: SupabaseSiteRepository;
+  purchases: SupabasePurchaseRepository;
+  githubStore: SupabaseGithubStore;
   auth: AuthVerifier;
   logger: Logger;
 }
@@ -33,6 +37,8 @@ export function getAppDeps(): AppDeps {
     cached = {
       config,
       repository: new SupabaseSiteRepository(client),
+      purchases: new SupabasePurchaseRepository(client),
+      githubStore: new SupabaseGithubStore(client),
       auth: new SupabaseAuthVerifier(client),
       logger: consoleJsonLogger,
     };

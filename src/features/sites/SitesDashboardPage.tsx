@@ -92,7 +92,7 @@ export function SitesDashboardPage() {
     return q ? list.filter((s) => s.name.toLowerCase().includes(q) || s.slug.includes(q)) : list;
   }, [list, query]);
 
-  const open = (site: SiteSummary, view: 'editor' | 'publish') => {
+  const open = (site: SiteSummary, view: 'build' | 'publish') => {
     rememberSite(site.id);
     navigate(`/sites/${site.id}/${view}`);
   };
@@ -114,7 +114,7 @@ export function SitesDashboardPage() {
                 appearance="secondary"
                 icon={<ArrowRightRegular />}
                 iconPosition="after"
-                onClick={() => open(latest, 'editor')}
+                onClick={() => open(latest, 'build')}
               >
                 Resume {latest.name}
               </Button>
@@ -162,7 +162,7 @@ export function SitesDashboardPage() {
               </Button>
             }
           >
-            Pick a name and a public address, then shape your home page with ready-made sections. Nothing is public
+            Pick a name and a public address, then describe the site you want and watch it take shape. Nothing is public
             until you publish.
           </EmptyState>
         )}
@@ -172,7 +172,7 @@ export function SitesDashboardPage() {
         {filtered.length > 0 && (
           <div className={styles.grid}>
             {filtered.map((site) => (
-              <SiteCard key={site.id} site={site} onEdit={() => open(site, 'editor')} onPublish={() => open(site, 'publish')} />
+              <SiteCard key={site.id} site={site} onEdit={() => open(site, 'build')} onPublish={() => open(site, 'publish')} />
             ))}
           </div>
         )}
@@ -188,7 +188,7 @@ export function SitesDashboardPage() {
         onClose={() => setCreating(false)}
         onCreated={(site) => {
           setCreating(false);
-          open(site, 'editor');
+          open(site, 'build');
         }}
       />
     </>

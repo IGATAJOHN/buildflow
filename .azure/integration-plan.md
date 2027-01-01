@@ -71,8 +71,18 @@ Still blocked / not verified:
 - To finish these gates, install the Supabase CLI and Docker Desktop, run `supabase start`, configure `.env.local` from `supabase status`, apply migrations, then probe the health/auth/PostgREST/function routes and verify the Vite app reaches the running backend.
 
 ## Resume Verification (2026-12-28)
-
 - Re-ran `npm run build`, `npm run lint`, and `npm test`: all passed (51 frontend tests).
 - Re-ran `npm run test:functions`: all 54 Edge Function tests passed.
 - Confirmed the live Supabase client and Vite `/auth/v1`, `/rest/v1`, and `/functions/v1` proxies remain configured; mock references are limited to the isolated test fake and tests.
 - Runtime gates remain blocked: `supabase` and `docker` commands are unavailable, and ports 54321–54323 are closed. Migrations remain unapplied locally; backend smoke tests and frontend-to-backend end-to-end traffic remain unverified. Keep project status `Integrating` until these gates pass.
+
+## Resume Verification (2026-12-29)
+- Re-ran `npm run build`: passed.
+- Re-ran `npm run lint`: passed.
+- Re-ran the frontend tests serially: 51/51 passed.
+- Re-ran `npm run test:functions`: 54/54 passed.
+- Confirmed both schema migrations are non-empty and no seed-data files were added.
+- Confirmed the production source has no mock-client, mock-data, or preview-state imports; mock usage remains isolated to `src/test/mockApi.ts` for tests.
+- Supabase CLI version 3.8.0 is available through `npx supabase`.
+- Docker Desktop is not installed or running. Installation through `winget` could not start in this environment. Ports 54321–54323 remain closed.
+- Runtime gates remain blocked: migrations have not been applied locally, Edge Functions have not been smoke-tested against PostgreSQL, and frontend-to-backend end-to-end traffic has not been demonstrated. Keep project status `Integrating`.

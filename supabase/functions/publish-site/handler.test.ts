@@ -242,3 +242,25 @@ Deno.test('publish-site: 500 INTERNAL_ERROR without leaking repository errors', 
   assertFalse(text.includes('secret-host'));
   assertEquals(logs.entries[0].level, 'error');
 });
+
+Deno.test('publish-site: publishes the current AI-built version instead of sections', async () => {
+  const { handler, repository } = setup({
+    site: makeSite({ current_version_id: 'v2' }),
+    pages: [],
+  });
+  repository.versions.set('v2', { 'index.html': '<h1>Hi</h1>' });
+  const res = await handler(post({ siteId: SITE_ID, publish: true }));
+  assertEquals(res.status, 200);
+  await res.body?.cancel();
+  const snapshot = repository.sites.get(SITE_ID)!.published_snapshot as SiteSnapshot;
+  assertEquals(snapshot.files, { 'index.html': '<h1>Hi</h1>' });
+  assertEquals(snapshot.pages, []);
+});
+
+Deno.test('publish-site: 422 when an AI-built version has no home page', async () => {
+  const { handler, repository } = setup({ site: makeSite({ current_version_id: 'v2' }) });
+  repository.versions.set('v2', { 'about.html': 'x' });
+  const res = await handler(post({ siteId: SITE_ID, publish: true }));
+  assertEquals(res.status, 422);
+  await res.body?.cancel();
+});

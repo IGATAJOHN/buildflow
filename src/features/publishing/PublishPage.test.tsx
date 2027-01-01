@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { renderApp } from '../../test/render';
+import { findDialogButton, renderApp } from '../../test/render';
 import { testApi } from '../../test/mockApi';
 
 vi.mock('../../api', async () => (await import('../../test/mockApi')).mockApiModule());
@@ -26,13 +26,12 @@ describe('Publish & Preview', () => {
     const user = userEvent.setup();
     renderApp(`/sites/${NORTHLINE}/publish`);
     await user.click(await screen.findByRole('button', { name: 'Unpublish site' }));
-    const dialog = await screen.findByRole('alertdialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await user.click(await findDialogButton('Cancel'));
     await expect(testApi.client.getPublicSite('northline-cycle')).resolves.toBeTruthy();
 
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { hidden: true })).not.toBeInTheDocument());
     await user.click(await screen.findByRole('button', { name: 'Unpublish site' }));
-    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Unpublish site' }));
+    await user.click(await findDialogButton('Unpublish site'));
     expect(await screen.findByText('Your site is offline')).toBeInTheDocument();
     await expect(testApi.client.getPublicSite('northline-cycle')).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });

@@ -44,7 +44,7 @@ describe('Sites Dashboard', () => {
     expect(await screen.findByRole('group', { name: 'Northline Cycle Repair' })).toBeInTheDocument();
   });
 
-  it('creates a site with a suggested address and opens the editor', async () => {
+  it('creates a site with a suggested address and opens the builder', async () => {
     const user = userEvent.setup();
     renderApp('/sites');
     await screen.findByRole('group', { name: 'Northline Cycle Repair' });
@@ -52,9 +52,9 @@ describe('Sites Dashboard', () => {
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByRole('textbox', { name: /Business name/ }), 'Fern Hill Florist');
     expect(within(dialog).getByRole('textbox', { name: /Public address/ })).toHaveValue('fern-hill-florist');
-    await user.click(within(dialog).getByRole('button', { name: 'Create site' }));
-    expect(await screen.findByRole('heading', { name: 'Edit your site' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /Hero · Welcome to Fern Hill Florist/ })).toBeInTheDocument();
+    await user.click(await within(dialog).findByRole('button', { name: 'Create site' }));
+    expect(await screen.findByRole('heading', { name: 'Build your site' })).toBeInTheDocument();
+    expect(await screen.findByText('What would you like to build?')).toBeInTheDocument();
   });
 
   it('reports a taken address on the address field', async () => {
@@ -64,7 +64,7 @@ describe('Sites Dashboard', () => {
     await user.click(screen.getAllByRole('button', { name: 'Create a site' })[0]);
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByRole('textbox', { name: /Business name/ }), 'Northline Cycle');
-    await user.click(within(dialog).getByRole('button', { name: 'Create site' }));
+    await user.click(await within(dialog).findByRole('button', { name: 'Create site' }));
     expect(await within(dialog).findByText(/already taken/)).toBeInTheDocument();
   });
 });

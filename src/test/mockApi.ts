@@ -2,7 +2,7 @@ import { ApiError } from '../api/errors';
 import type { ApiClient } from '../api/types';
 import { allChecksPassed, runPublishChecks } from '../lib/publishChecks';
 import { isValidSlug } from '../lib/slug';
-import type { ActivityEvent, ActivityKind, OwnerProfile, Page, PublicSite, SiteSummary } from '../types/domain';
+import type { ActivityEvent, ActivityKind, Billing, GithubState, OwnerProfile, Page, ChatMessage, PublicSite, Section, SiteFiles, SiteSummary, SiteVersion } from '../types/domain';
 
 type TestDataState = 'data' | 'empty' | 'error';
 const northlineId = '1a6b9c3e-5d21-4f8a-b7e0-2c4d6e8f0a11';
@@ -24,6 +24,7 @@ const sites: SiteSummary[] = [
     theme: { preset: 'evergreen', accent: 'citrus' },
     updatedAt: '2026-12-16T15:42:00Z',
     publishedAt: '2026-12-16T16:05:00Z',
+    currentVersionId: null,
   },
   {
     id: juniperId,
@@ -34,6 +35,7 @@ const sites: SiteSummary[] = [
     theme: { preset: 'sunrise', accent: 'coral' },
     updatedAt: '2026-12-15T09:18:00Z',
     publishedAt: null,
+    currentVersionId: null,
   },
   {
     id: '3c8d1e50-7f43-4bac-99a2-4e6f80a12c33',
@@ -44,6 +46,7 @@ const sites: SiteSummary[] = [
     theme: { preset: 'harbor', accent: 'sky' },
     updatedAt: '2026-12-12T18:30:00Z',
     publishedAt: '2026-12-12T18:44:00Z',
+    currentVersionId: null,
   },
   {
     id: '4d9e2f61-8054-4cbd-a0b3-5f7091b23d44',
@@ -54,6 +57,7 @@ const sites: SiteSummary[] = [
     theme: { preset: 'slate', accent: 'sage' },
     updatedAt: '2026-12-10T11:05:00Z',
     publishedAt: null,
+    currentVersionId: null,
   },
 ];
 
@@ -147,6 +151,30 @@ function createTestClient(): ApiClient {
   const testPages = clone(pages);
   const accounts = new Map([[owner.email, { profile: clone(owner), password: 'northline-demo-1' }]]);
   const snapshots = new Map<string, PublicSite>();
+  const versions: (SiteVersion & { siteId: string; files: SiteFiles })[] = [];
+  const messages: (ChatMessage & { siteId: string })[] = [];
+  const billing: Billing = {
+    balance: 7,
+    freeCredits: 7,
+    packs: [
+      { id: 'small', name: 'Small', credits: 15, priceKobo: 500_000 },
+      { id: 'large', name: 'Large', credits: 70, priceKobo: 2_000_000 },
+    ],
+    purchases: [],
+  };
+  const github: { connection: GithubState['connection']; links: Map<string, NonNullable<GithubState['link']>>; siteId: string | null } = {
+    connection: null, links: new Map(), siteId: null,
+  };
+  const filesOf = (site: SiteSummary) => versions.find((v) => v.id === site.currentVersionId)?.files ?? null;
+  const say = (siteId: string, role: ChatMessage['role'], content: string, versionId: string | null = null) =>
+    messages.push({ id: crypto.randomUUID(), siteId, role, content, versionId, createdAt: new Date().toISOString() });
+  const addVersion = (site: SiteSummary, files: SiteFiles, summary: string) => {
+    const number = versions.filter((v) => v.siteId === site.id).length + 1;
+    const version = { id: crypto.randomUUID(), siteId: site.id, number, summary, createdAt: '2026-12-17T10:00:00Z', files };
+    versions.push(version);
+    site.currentVersionId = version.id;
+    return version;
+  };
   const initialPublished = testSites.find((site) => site.id === northlineId);
   if (initialPublished?.publishedAt) snapshots.set(initialPublished.slug, snapshot(initialPublished, testPages, initialPublished.publishedAt));
   let currentOwner: OwnerProfile | null = clone(owner);
@@ -212,7 +240,7 @@ function createTestClient(): ApiClient {
       if (testSites.some((site) => site.slug === slug)) throw new ApiError('CONFLICT', `The address "${slug}" is already taken. Try another.`);
       const site: SiteSummary = {
         id: crypto.randomUUID(), name: name.trim(), slug, description: '', status: 'draft',
-        theme: { preset: 'evergreen', accent: 'citrus' }, updatedAt: '2026-12-17T10:00:00Z', publishedAt: null,
+        theme: { preset: 'evergreen', accent: 'citrus' }, updatedAt: '2026-12-17T10:00:00Z', publishedAt: null, currentVersionId: null,
       };
       const pageId = crypto.randomUUID();
       testSites.push(site);
@@ -239,7 +267,7 @@ function createTestClient(): ApiClient {
       requireUser();
       const site = testSites.find((item) => item.id === siteId);
       if (!site) throw new ApiError('NOT_FOUND', 'This site does not exist or you do not have access to it.');
-      return { site: clone(site), pages: clone(testPages.filter((page) => page.siteId === siteId).sort((a, b) => a.position - b.position)) };
+      return { site: clone(site), pages: clone(testPages.filter((page) => page.siteId === siteId).sort((a, b) => a.position - b.position)), files: clone(filesOf(site)) };
     },
     async listActivity(siteId) {
       if (state === 'error') unavailable();
@@ -262,6 +290,40 @@ function createTestClient(): ApiClient {
       }
       return clone(section);
     },
+    async createSection(pageId, kind) {
+      if (state === 'error') unavailable();
+      requireUser();
+      const page = testPages.find((item) => item.id === pageId);
+      if (!page) throw new ApiError('NOT_FOUND', 'This page no longer exists.');
+      if (kind === 'hero' && page.sections.some((item) => item.kind === 'hero')) {
+        throw new ApiError('CONFLICT', 'This page already has a hero section.');
+      }
+      const positions = page.sections.map((item) => item.position);
+      const section: Section = {
+        id: crypto.randomUUID(), pageId, kind, body: '', visible: true,
+        heading: { hero: 'Welcome', services: 'Our services', contact: 'Get in touch', text: 'New section' }[kind],
+        position: positions.length === 0 ? 0 : kind === 'hero' ? Math.min(...positions) - 1 : Math.max(...positions) + 1,
+        data: kind === 'services' ? { items: [] } : kind === 'contact' ? { address: '', phone: '' } : {},
+      };
+      page.sections.push(section);
+      page.sections.sort((a, b) => a.position - b.position);
+      return clone(section);
+    },
+    async deleteSection(sectionId) {
+      if (state === 'error') unavailable();
+      requireUser();
+      for (const page of testPages) page.sections = page.sections.filter((item) => item.id !== sectionId);
+    },
+    async reorderSections(pageId, sectionIds) {
+      if (state === 'error') unavailable();
+      requireUser();
+      const page = testPages.find((item) => item.id === pageId);
+      if (!page || page.sections.length !== sectionIds.length || !page.sections.every((item) => sectionIds.includes(item.id))) {
+        throw new ApiError('INTERNAL_ERROR', 'The sections on this page have changed. Reload the page and try again.');
+      }
+      for (const section of page.sections) section.position = sectionIds.indexOf(section.id);
+      page.sections.sort((a, b) => a.position - b.position);
+    },
     async createPage(siteId, { title }) {
       requireUser();
       const sitePages = testPages.filter((page) => page.siteId === siteId);
@@ -278,16 +340,105 @@ function createTestClient(): ApiClient {
       testPages.push(page);
       return clone(page);
     },
+    async getBuilder(siteId) {
+      if (state === 'error') unavailable();
+      requireUser();
+      const site = testSites.find((item) => item.id === siteId);
+      if (!site) throw new ApiError('NOT_FOUND', 'This site does not exist or you do not have access to it.');
+      return {
+        site: clone(site),
+        messages: clone(messages.filter((m) => m.siteId === siteId)),
+        versions: clone(versions.filter((v) => v.siteId === siteId).reverse()),
+        credits: billing.balance,
+        files: clone(filesOf(site)),
+      };
+    },
+    async getVersionFiles(versionId) {
+      return clone(versions.find((v) => v.id === versionId)?.files ?? {});
+    },
+    // The fake "AI" puts the message in the page heading and links to a second page.
+    async sendPrompt(siteId, message, onProgress) {
+      if (state === 'error') throw new ApiError('RATE_LIMITED', 'You’ve reached today’s message limit. Try again tomorrow.');
+      const site = testSites.find((item) => item.id === siteId);
+      if (!site) throw new ApiError('NOT_FOUND', 'Site not found.');
+      if (billing.balance < 1) throw new ApiError('NO_CREDITS', 'You’ve used all your credits. Upgrade to keep building.');
+      billing.balance -= 1;
+      onProgress('Writing the home page');
+      say(siteId, 'user', message);
+      const version = addVersion(site, {
+        'index.html': `<h1>${message}</h1><a href="about.html">About</a>`,
+        'about.html': '<h1>About us</h1>',
+      }, message);
+      say(siteId, 'assistant', `Built: ${message}`, version.id);
+    },
+    async restoreVersion(versionId) {
+      const source = versions.find((v) => v.id === versionId);
+      const site = testSites.find((item) => item.id === source?.siteId);
+      if (!source || !site) throw new ApiError('NOT_FOUND', 'This version no longer exists.');
+      const version = addVersion(site, clone(source.files), `Restored version ${source.number}`);
+      say(site.id, 'assistant', `Restored version ${source.number}.`, version.id);
+    },
+    async getBilling() {
+      if (state === 'error') unavailable();
+      return clone(billing);
+    },
+    async startCheckout(packId) {
+      return `https://checkout.paystack.com/${packId}`;
+    },
+    // References look like "paid-small"; anything else is a payment that didn't go through.
+    async confirmPayment(reference) {
+      const pack = billing.packs.find((item) => reference === `paid-${item.id}`);
+      if (!pack) return { paid: false, credits: 0 };
+      if (!billing.purchases.some((item) => item.id === reference)) {
+        billing.balance += pack.credits;
+        billing.purchases.unshift({ id: reference, packName: pack.name, credits: pack.credits, priceKobo: pack.priceKobo, paidAt: '2026-12-17T10:00:00Z', refunded: false, isTest: true });
+      }
+      return { paid: true, credits: pack.credits };
+    },
+    async getGithub(siteId) {
+      return clone({ connection: github.connection, link: github.links.get(siteId) ?? null });
+    },
+    async connectGithub(siteId, install) {
+      github.siteId = siteId ?? github.siteId;
+      return install ? 'https://github.com/apps/test/installations/new' : 'https://github.com/login/oauth/authorize?state=s';
+    },
+    async finishGithub(code) {
+      if (code !== 'good') throw new ApiError('VALIDATION_FAILED', 'This GitHub sign-in has expired. Please try again.');
+      github.connection = { login: 'morgan', repositories: [{ id: 7, name: 'morgan/bakery', private: true }] };
+      return github.siteId;
+    },
+    async linkGithub(siteId) {
+      const site = testSites.find((item) => item.id === siteId);
+      github.links.set(siteId, {
+        repoName: 'morgan/bakery', status: 'idle', message: '', syncing: false,
+        lastVersionId: site?.currentVersionId ?? null, syncedAt: '2026-12-17T10:00:00Z',
+      });
+    },
+    // Syncing with a preference stands for a push that arrived from GitHub.
+    async syncGithub(siteId, prefer) {
+      const site = testSites.find((item) => item.id === siteId);
+      const link = github.links.get(siteId);
+      if (!site || !link) return;
+      if (prefer === 'github') {
+        const version = addVersion(site, { 'index.html': '<h1>From GitHub</h1>' }, 'From GitHub (abc1234)');
+        say(siteId, 'assistant', 'I brought in your changes from GitHub.', version.id);
+      }
+      Object.assign(link, { status: 'idle', message: '', lastVersionId: site.currentVersionId });
+    },
+    async unlinkGithub(siteId) {
+      github.links.delete(siteId);
+    },
     async publishSite(siteId, publish) {
       requireUser();
       const site = testSites.find((item) => item.id === siteId);
       if (!site) throw new ApiError('NOT_FOUND', 'This site does not exist or you do not have access to it.');
       if (publish) {
-        const checks = runPublishChecks(site, testPages.filter((page) => page.siteId === siteId));
+        const checks = runPublishChecks(site, testPages.filter((page) => page.siteId === siteId), filesOf(site));
         if (!allChecksPassed(checks)) throw new ApiError('VALIDATION_FAILED', 'Finish the publishing checks before going live.', { checks });
         site.status = 'published';
         site.publishedAt = '2026-12-17T10:00:00Z';
-        snapshots.set(site.slug, snapshot(site, testPages, site.publishedAt));
+        const files = filesOf(site);
+        snapshots.set(site.slug, files ? { ...snapshot(site, [], site.publishedAt), files: clone(files) } : snapshot(site, testPages, site.publishedAt));
         record(site, 'published');
       } else {
         site.status = 'draft';

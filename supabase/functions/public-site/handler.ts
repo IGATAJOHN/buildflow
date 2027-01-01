@@ -27,6 +27,7 @@ export function createHandler(deps: PublicSiteDeps): (req: Request) => Promise<R
         name: record.snapshot.name,
         theme: record.snapshot.theme,
         pages: record.snapshot.pages,
+        ...(record.snapshot.files ? { files: record.snapshot.files } : {}),
         publishedAt: record.publishedAt,
       };
       return jsonResponse(body, 200, { 'Cache-Control': 'public, max-age=0, must-revalidate' });

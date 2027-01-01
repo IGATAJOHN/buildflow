@@ -41,6 +41,7 @@ import {
 import { api } from '../../api';
 import { errorMessage } from '../../api/errors';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { GeneratedSiteFrame, type GeneratedLocation } from '../../components/GeneratedSiteFrame';
 import { PageHeader } from '../../components/PageHeader';
 import { SectionTitle } from '../../components/SectionTitle';
 import { SitePreview } from '../../components/SitePreview';
@@ -49,6 +50,7 @@ import { rememberSite } from '../../components/activeSite';
 import { EmptyState, ErrorState, LoadingCards } from '../../components/states';
 import { formatDateTime } from '../../lib/format';
 import { allChecksPassed, runPublishChecks } from '../../lib/publishChecks';
+import { toPublicPages } from '../../lib/publicPages';
 import { useAsync } from '../../lib/useAsync';
 import type { ActivityKind, PublishCheck } from '../../types/domain';
 
@@ -69,6 +71,7 @@ const useStyles = makeStyles({
   passIcon: { color: tokens.colorPaletteGreenForeground1, fontSize: '20px' },
   failIcon: { color: tokens.colorPaletteRedForeground1, fontSize: '20px' },
   muted: { color: tokens.colorNeutralForeground3 },
+  frame: { width: '100%', height: '560px', border: `1px solid ${tokens.colorNeutralStroke2}`, borderRadius: tokens.borderRadiusLarge, backgroundColor: '#fff' },
   row: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacingHorizontalM },
 });
 
@@ -88,6 +91,8 @@ export function PublishPage() {
   const content = useAsync(() => api.getSiteContent(siteId), [siteId]);
   const activity = useAsync(() => api.listActivity(siteId), [siteId]);
   const [tab, setTab] = useState<PublishTab>('preview');
+  const [previewPath, setPreviewPath] = useState<string>();
+  const [generatedLocation, setGeneratedLocation] = useState<GeneratedLocation>({ path: 'index.html' });
   const [busy, setBusy] = useState<'publish' | 'unpublish'>();
   const [confirmUnpublish, setConfirmUnpublish] = useState(false);
   const [result, setResult] = useState<{ intent: 'success' | 'error'; title: string; text: string }>();
@@ -95,7 +100,7 @@ export function PublishPage() {
   useEffect(() => rememberSite(siteId), [siteId]);
 
   const checks: PublishCheck[] = useMemo(
-    () => (content.state.status === 'success' ? runPublishChecks(content.state.data.site, content.state.data.pages) : []),
+    () => (content.state.status === 'success' ? runPublishChecks(content.state.data.site, content.state.data.pages, content.state.data.files) : []),
     [content.state],
   );
 
@@ -116,8 +121,9 @@ export function PublishPage() {
     );
   }
 
-  const { site, pages } = content.state.data;
-  const home = pages.find((p) => p.isHome);
+  const { site, pages, files } = content.state.data;
+  const publicPages = toPublicPages(pages);
+  const previewed = publicPages.find((p) => p.path === previewPath) ?? publicPages.find((p) => p.isHome);
   const ready = allChecksPassed(checks);
   const isPublished = site.status === 'published';
 
@@ -161,8 +167,8 @@ export function PublishPage() {
         subtitle="Check the public site, then choose whether to publish the latest draft."
         actions={
           <>
-            <Button icon={<EditRegular />} onClick={() => navigate(`/sites/${site.id}/editor`)}>
-              Back to editor
+            <Button icon={<EditRegular />} onClick={() => navigate(`/sites/${site.id}/build`)}>
+              Back to builder
             </Button>
             {publishButton}
           </>
@@ -213,12 +219,22 @@ export function PublishPage() {
               )}
               <Caption1>· Public address</Caption1>
             </div>
+            {files ? (
+              <GeneratedSiteFrame
+                className={styles.frame}
+                title={`Preview of ${site.name}`}
+                files={files}
+                location={generatedLocation}
+                onNavigate={setGeneratedLocation}
+              />
+            ) : (
             <SitePreview
               name={site.name}
               theme={site.theme}
-              sections={(home?.sections ?? []).filter((s) => s.visible)}
-              pageTitles={pages.map((p) => p.title)}
+              sections={previewed?.sections ?? []}
+              nav={{ pages: publicPages, currentPath: previewed?.path ?? '', onSelect: (p) => setPreviewPath(p.path) }}
             />
+            )}
             <Caption1 className={styles.muted}>
               {isPublished && site.publishedAt ? `Live since ${formatDateTime(site.publishedAt)}` : 'Not visible to the public yet'}
             </Caption1>

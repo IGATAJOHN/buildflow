@@ -5,6 +5,10 @@ export type ErrorCode =
   | 'NOT_FOUND'
   | 'VALIDATION_FAILED'
   | 'METHOD_NOT_ALLOWED'
+  | 'CONFLICT'
+  | 'RATE_LIMITED'
+  | 'NO_CREDITS'
+  | 'UNAVAILABLE'
   | 'INTERNAL_ERROR';
 
 /** JSON body shape for every error response. */
@@ -56,6 +60,30 @@ export class NotFoundError extends AppError {
 export class ValidationError extends AppError {
   constructor(message = 'Validation failed.', details?: unknown) {
     super('VALIDATION_FAILED', message, 422, details);
+  }
+}
+
+export class ConflictError extends AppError {
+  constructor(message: string) {
+    super('CONFLICT', message, 409);
+  }
+}
+
+export class RateLimitedError extends AppError {
+  constructor(message: string) {
+    super('RATE_LIMITED', message, 429);
+  }
+}
+
+export class NoCreditsError extends AppError {
+  constructor(message: string) {
+    super('NO_CREDITS', message, 402);
+  }
+}
+
+export class UnavailableError extends AppError {
+  constructor(message: string) {
+    super('UNAVAILABLE', message, 503);
   }
 }
 

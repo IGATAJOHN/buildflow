@@ -15,6 +15,13 @@ export function editSection(state: DraftState, section: Section): DraftState {
   return { ...state, edits: { ...state.edits, [section.id]: section }, failed: state.failed.filter((id) => id !== section.id) };
 }
 
+/** Drops local edits for a section that was deleted. */
+export function discardSection(state: DraftState, id: string): DraftState {
+  const edits = { ...state.edits };
+  delete edits[id];
+  return { ...state, edits, failed: state.failed.filter((failedId) => failedId !== id) };
+}
+
 export function startSaving(state: DraftState, ids: string[]): DraftState {
   return { ...state, saving: ids, failed: state.failed.filter((id) => !ids.includes(id)) };
 }
