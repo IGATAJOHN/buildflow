@@ -10,11 +10,19 @@
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      media="print"
+      onload="this.media = 'all'"
     />
     <title>PageZuri</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown until the app's code has downloaded. -->
+      <p style="margin: 0; padding-top: 42vh; text-align: center; font: 600 20px system-ui, sans-serif; color: #176b68">
+        PageZuri
+        <span style="display: block; margin-top: 8px; font-size: 14px; font-weight: 400; color: #6b7a78">Loading…</span>
+      </p>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

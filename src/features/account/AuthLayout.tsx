@@ -24,6 +24,7 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForegroundOnBrand,
     fontWeight: tokens.fontWeightBold,
   },
+  heading: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalXS, '& > *': { margin: 0 } },
   subtitle: { color: tokens.colorNeutralForeground3 },
 });
 
@@ -34,10 +35,10 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
       <PageTransition>
         <Card className={styles.card}>
           <div className={styles.brand}>
-            <span className={styles.logo} aria-hidden="true">B</span>
+            <span className={styles.logo} aria-hidden="true">P</span>
             <Subtitle1>PageZuri</Subtitle1>
           </div>
-          <div>
+          <div className={styles.heading}>
             <Title2 as="h1">{title}</Title2>
             <Body1 as="p" className={styles.subtitle}>{subtitle}</Body1>
           </div>

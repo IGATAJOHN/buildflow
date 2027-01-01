@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { Suspense, useMemo } from 'react';
 import { Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import {
   Avatar,
@@ -35,6 +35,7 @@ import { useThemeMode } from '../app/ThemeModeProvider';
 import { railTheme } from '../app/theme';
 import { initials } from '../lib/format';
 import { lastSiteId } from './activeSite';
+import { PageLoading } from './PageLoading';
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', minHeight: '100vh', backgroundColor: tokens.colorNeutralBackground2 },
@@ -136,7 +137,7 @@ export function AppShell() {
       <header className={styles.header}>
         <div className={styles.brand} onClick={() => navigate('/sites')} role="link" aria-label="PageZuri home" tabIndex={0}
           onKeyDown={(e) => e.key === 'Enter' && navigate('/sites')}>
-          <span className={styles.logo} aria-hidden="true">B</span>
+          <span className={styles.logo} aria-hidden="true">P</span>
           <Subtitle1>PageZuri</Subtitle1>
         </div>
         <Toolbar className={styles.headerActions} aria-label="Account and display">
@@ -213,7 +214,9 @@ export function AppShell() {
 
         <main className={styles.main}>
           <div className={styles.mainInner}>
-            <Outlet />
+            <Suspense fallback={<PageLoading />}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>
