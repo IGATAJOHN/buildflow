@@ -85,7 +85,7 @@ export function CreditsPage() {
   const data = billing.state.data;
   return (
     <>
-      <PageHeader eyebrow="Your plan" title="Credits" subtitle="Each message that BuildFlow completes uses 1 credit. Publishing and restoring versions are free." />
+      <PageHeader eyebrow="Your plan" title="Credits" subtitle="Each message that PageZuri completes uses 1 credit. Publishing and restoring versions are free." />
       <div className={styles.column}>
         {outcome?.status === 'checking' && <Spinner size="tiny" labelPosition="after" label="Checking your payment…" style={{ alignSelf: 'flex-start' }} />}
         {outcome?.status === 'paid' && (
@@ -143,7 +143,7 @@ export function CreditsPage() {
                 </Card>
               ))}
             </div>
-            <Caption1 className={styles.muted}>One-time payment, handled securely by Paystack. BuildFlow never sees your card details.</Caption1>
+            <Caption1 className={styles.muted}>One-time payment, handled securely by Paystack. PageZuri never sees your card details.</Caption1>
             {data.purchases.length > 0 && (
               <>
                 <SectionTitle icon={<ReceiptRegular />} title="Purchases" />

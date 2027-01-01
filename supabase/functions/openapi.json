@@ -802,6 +802,251 @@
           }
         }
       }
+    },
+    "/functions/v1/github": {
+      "post": {
+        "tags": [
+          "functions"
+        ],
+        "operationId": "github",
+        "summary": "Connect GitHub, and link or sync a site with a repository",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "action"
+                    ],
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "connect"
+                        ]
+                      },
+                      "siteId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "install": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "action",
+                      "code",
+                      "state"
+                    ],
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "finish"
+                        ]
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "action",
+                      "siteId",
+                      "repoId"
+                    ],
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "link"
+                        ]
+                      },
+                      "siteId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "repoId": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "action",
+                      "siteId"
+                    ],
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "sync"
+                        ]
+                      },
+                      "siteId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "prefer": {
+                        "type": "string",
+                        "enum": [
+                          "github",
+                          "pagezuri"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "action",
+                      "siteId"
+                    ],
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "unlink"
+                        ]
+                      },
+                      "siteId": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "connect returns url, finish returns siteId, the others an empty object. How a sync went is stored in github_links.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "siteId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error",
+            "description": "UNAUTHORIZED"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not the caller's site (FORBIDDEN)"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Already linked, or the repository list is out of date (CONFLICT)"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error",
+            "description": "VALIDATION_FAILED"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "The GitHub App is not configured (UNAVAILABLE)"
+          }
+        }
+      }
+    },
+    "/functions/v1/github-webhook": {
+      "post": {
+        "tags": [
+          "functions"
+        ],
+        "operationId": "githubWebhook",
+        "summary": "GitHub events. A push to the default branch syncs the linked site.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "X-Hub-Signature-256",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "received"
+                  ],
+                  "properties": {
+                    "received": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error",
+            "description": "Invalid signature (UNAUTHORIZED)"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error",
+            "description": "VALIDATION_FAILED"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "UNAVAILABLE"
+          }
+        }
+      }
     }
   },
   "components": {

@@ -31,6 +31,7 @@ import { rememberSite } from '../../components/activeSite';
 import { EmptyState, ErrorState, LoadingCards } from '../../components/states';
 import { countCredits, formatDateTime } from '../../lib/format';
 import { listGeneratedPages } from '../../lib/generatedSite';
+import { GithubButton } from '../github/GithubButton';
 import { useAsync } from '../../lib/useAsync';
 import type { SiteFiles, SiteVersion } from '../../types/domain';
 
@@ -194,6 +195,8 @@ function Builder({ siteId }: { siteId: string }) {
     setError(undefined);
     try {
       await api.restoreVersion(version.id);
+      // Best effort: the GitHub settings show how it went.
+      void api.syncGithub(siteId).catch(() => undefined);
       await refresh();
       setViewing(undefined);
     } catch (err) {
@@ -214,9 +217,12 @@ function Builder({ siteId }: { siteId: string }) {
         eyebrow={site.name}
         title="Build your site"
         actions={
-          <Button icon={<GlobeRegular />} disabled={!currentFiles || busy} onClick={() => navigate(`/sites/${site.id}/publish`)}>
-            Review &amp; publish
-          </Button>
+          <>
+            <GithubButton siteId={siteId} currentVersionId={currentId} onSiteChanged={() => void refresh().catch(() => undefined)} />
+            <Button icon={<GlobeRegular />} disabled={!currentFiles || busy} onClick={() => navigate(`/sites/${site.id}/publish`)}>
+              Review &amp; publish
+            </Button>
+          </>
         }
       />
       {error && (

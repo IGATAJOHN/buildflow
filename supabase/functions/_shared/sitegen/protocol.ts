@@ -18,7 +18,7 @@ export interface ParsedReply {
 
 export const MAX_FILES = 12;
 export const MAX_TOTAL_BYTES = 500_000;
-const PATH_PATTERN = /^[a-z0-9][a-z0-9-]{0,60}\.(html|css|js)$/;
+export const PATH_PATTERN = /^[a-z0-9][a-z0-9-]{0,60}\.(html|css|js)$/;
 
 const BLOCK = new RegExp(
   '<bf-file path="([^"]*)">\\n?([\\s\\S]*?)</bf-file>' +

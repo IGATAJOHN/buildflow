@@ -2,7 +2,7 @@ import { ApiError } from '../api/errors';
 import type { ApiClient } from '../api/types';
 import { allChecksPassed, runPublishChecks } from '../lib/publishChecks';
 import { isValidSlug } from '../lib/slug';
-import type { ActivityEvent, ActivityKind, Billing, OwnerProfile, Page, ChatMessage, PublicSite, Section, SiteFiles, SiteSummary, SiteVersion } from '../types/domain';
+import type { ActivityEvent, ActivityKind, Billing, GithubState, OwnerProfile, Page, ChatMessage, PublicSite, Section, SiteFiles, SiteSummary, SiteVersion } from '../types/domain';
 
 type TestDataState = 'data' | 'empty' | 'error';
 const northlineId = '1a6b9c3e-5d21-4f8a-b7e0-2c4d6e8f0a11';
@@ -161,6 +161,9 @@ function createTestClient(): ApiClient {
       { id: 'large', name: 'Large', credits: 70, priceKobo: 2_000_000 },
     ],
     purchases: [],
+  };
+  const github: { connection: GithubState['connection']; links: Map<string, NonNullable<GithubState['link']>>; siteId: string | null } = {
+    connection: null, links: new Map(), siteId: null,
   };
   const filesOf = (site: SiteSummary) => versions.find((v) => v.id === site.currentVersionId)?.files ?? null;
   const say = (siteId: string, role: ChatMessage['role'], content: string, versionId: string | null = null) =>
@@ -391,6 +394,39 @@ function createTestClient(): ApiClient {
         billing.purchases.unshift({ id: reference, packName: pack.name, credits: pack.credits, priceKobo: pack.priceKobo, paidAt: '2026-12-17T10:00:00Z', refunded: false, isTest: true });
       }
       return { paid: true, credits: pack.credits };
+    },
+    async getGithub(siteId) {
+      return clone({ connection: github.connection, link: github.links.get(siteId) ?? null });
+    },
+    async connectGithub(siteId, install) {
+      github.siteId = siteId ?? github.siteId;
+      return install ? 'https://github.com/apps/test/installations/new' : 'https://github.com/login/oauth/authorize?state=s';
+    },
+    async finishGithub(code) {
+      if (code !== 'good') throw new ApiError('VALIDATION_FAILED', 'This GitHub sign-in has expired. Please try again.');
+      github.connection = { login: 'morgan', repositories: [{ id: 7, name: 'morgan/bakery', private: true }] };
+      return github.siteId;
+    },
+    async linkGithub(siteId) {
+      const site = testSites.find((item) => item.id === siteId);
+      github.links.set(siteId, {
+        repoName: 'morgan/bakery', status: 'idle', message: '', syncing: false,
+        lastVersionId: site?.currentVersionId ?? null, syncedAt: '2026-12-17T10:00:00Z',
+      });
+    },
+    // Syncing with a preference stands for a push that arrived from GitHub.
+    async syncGithub(siteId, prefer) {
+      const site = testSites.find((item) => item.id === siteId);
+      const link = github.links.get(siteId);
+      if (!site || !link) return;
+      if (prefer === 'github') {
+        const version = addVersion(site, { 'index.html': '<h1>From GitHub</h1>' }, 'From GitHub (abc1234)');
+        say(siteId, 'assistant', 'I brought in your changes from GitHub.', version.id);
+      }
+      Object.assign(link, { status: 'idle', message: '', lastVersionId: site.currentVersionId });
+    },
+    async unlinkGithub(siteId) {
+      github.links.delete(siteId);
     },
     async publishSite(siteId, publish) {
       requireUser();

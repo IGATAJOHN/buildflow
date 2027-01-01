@@ -58,6 +58,15 @@ verify_jwt = false
 import_map = "./functions/deno.json"
 
 # Public visitors read published snapshots without signing in.
+[functions.github]
+verify_jwt = true
+import_map = "./functions/deno.json"
+
+# Called by GitHub, which proves itself with a signature instead of a login.
+[functions.github-webhook]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
 [functions.public-site]
 verify_jwt = false
 import_map = "./functions/deno.json"

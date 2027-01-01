@@ -26,6 +26,8 @@ export interface GenerateSiteDeps {
   logger?: Logger;
   /** Keeps the work alive if the browser disconnects. */
   runInBackground?: (work: Promise<void>) => void;
+  /** Runs once a request has ended, whether or not it worked. Must not throw. */
+  afterwards?: (siteId: string) => Promise<void>;
 }
 
 /** A failure whose message is written for the person chatting. */
@@ -55,19 +57,14 @@ export function createHandler(deps: GenerateSiteDeps): (req: Request) => Promise
       const model = deps.model;
       if (!model) throw new UnavailableError('The AI builder isn’t set up yet.');
 
-      const [files, history] = await Promise.all([
-        site.current_version_id
-          ? deps.repository.getVersionFiles(site.current_version_id)
-          : Promise.resolve({}),
-        deps.repository.getRecentMessages(siteId),
-      ]);
+      const history = await deps.repository.getRecentMessages(siteId);
       const started = await deps.repository.startGeneration({
         ownerId: user.id,
         siteId,
         message,
       });
       if (started.status === 'busy') {
-        throw new ConflictError('BuildFlow is still working on your last message.');
+        throw new ConflictError('PageZuri is still working on your last message.');
       }
       if (started.status === 'no_credits') {
         throw new NoCreditsError('You’ve used all your credits. Upgrade to keep building.');
@@ -108,6 +105,9 @@ export function createHandler(deps: GenerateSiteDeps): (req: Request) => Promise
         const usage = { inputTokens: 0, outputTokens: 0 };
         try {
           send('progress', { label: 'Thinking about your site' });
+          // Read after the request is reserved, because a GitHub sync may have just added a version.
+          const versionId = (await deps.repository.getSite(siteId))?.current_version_id;
+          const files = versionId ? await deps.repository.getVersionFiles(versionId) : {};
           const result = await generate(model, {
             siteName: site.name,
             files,
@@ -155,6 +155,7 @@ export function createHandler(deps: GenerateSiteDeps): (req: Request) => Promise
             controller?.close();
           } catch { /* already closed */ }
         }
+        await deps.afterwards?.(siteId);
       };
       const running = work();
       deps.runInBackground?.(running);

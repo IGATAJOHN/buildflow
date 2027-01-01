@@ -35,7 +35,7 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
         <Card className={styles.card}>
           <div className={styles.brand}>
             <span className={styles.logo} aria-hidden="true">B</span>
-            <Subtitle1>BuildFlow</Subtitle1>
+            <Subtitle1>PageZuri</Subtitle1>
           </div>
           <div>
             <Title2 as="h1">{title}</Title2>

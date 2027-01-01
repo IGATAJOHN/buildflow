@@ -75,10 +75,10 @@ export function LoginPage() {
           />
         </Field>
         <Button type="submit" appearance="primary" size="large" disabled={busy} icon={busy ? <Spinner size="tiny" /> : <ArrowEnterRegular />}>
-          Sign in to BuildFlow
+          Sign in to PageZuri
         </Button>
       </form>
-      <Divider>New to BuildFlow?</Divider>
+      <Divider>New to PageZuri?</Divider>
       <Button size="large" icon={<PersonAddRegular />} onClick={() => navigate('/create-account')}>
         Create account
       </Button>

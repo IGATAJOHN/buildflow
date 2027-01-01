@@ -8,6 +8,7 @@ import { LoginPage } from '../features/account/LoginPage';
 import { CreditsPage } from '../features/billing/CreditsPage';
 import { BuilderPage } from '../features/builder/BuilderPage';
 import { SiteEditorPage } from '../features/editor/SiteEditorPage';
+import { GithubReturnPage } from '../features/github/GithubReturnPage';
 import { PublicSitePage } from '../features/publishing/PublicSitePage';
 import { PublishPage } from '../features/publishing/PublishPage';
 import { SitesDashboardPage } from '../features/sites/SitesDashboardPage';
@@ -40,6 +41,7 @@ export function AppRoutes() {
         <Route path="/sites/:siteId/editor" element={<Animated><SiteEditorPage /></Animated>} />
         <Route path="/sites/:siteId/publish" element={<Animated><PublishPage /></Animated>} />
         <Route path="/credits" element={<Animated><CreditsPage /></Animated>} />
+        <Route path="/github" element={<Animated><GithubReturnPage /></Animated>} />
         <Route path="/account" element={<Animated><AccountPage /></Animated>} />
         <Route path="*" element={<Animated><NotFoundPage /></Animated>} />
       </Route>

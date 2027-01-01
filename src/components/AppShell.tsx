@@ -134,10 +134,10 @@ export function AppShell() {
   return (
     <div className={styles.root}>
       <header className={styles.header}>
-        <div className={styles.brand} onClick={() => navigate('/sites')} role="link" aria-label="BuildFlow home" tabIndex={0}
+        <div className={styles.brand} onClick={() => navigate('/sites')} role="link" aria-label="PageZuri home" tabIndex={0}
           onKeyDown={(e) => e.key === 'Enter' && navigate('/sites')}>
           <span className={styles.logo} aria-hidden="true">B</span>
-          <Subtitle1>BuildFlow</Subtitle1>
+          <Subtitle1>PageZuri</Subtitle1>
         </div>
         <Toolbar className={styles.headerActions} aria-label="Account and display">
           <Tooltip content={resolved === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} relationship="label">
@@ -220,7 +220,7 @@ export function AppShell() {
 
       <Divider />
       <footer className={styles.footer}>
-        <Caption1>© BuildFlow</Caption1>
+        <Caption1>© PageZuri</Caption1>
         <Caption1>{footerNote}</Caption1>
       </footer>
     </div>

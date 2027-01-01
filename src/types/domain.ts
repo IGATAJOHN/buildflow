@@ -194,6 +194,30 @@ export interface Billing {
   purchases: Purchase[];
 }
 
+export interface GithubRepository {
+  id: number;
+  /** owner/name */
+  name: string;
+  private: boolean;
+}
+
+export interface GithubLink {
+  repoName: string;
+  /** idle: both sides match. waiting: syncs when PageZuri finishes its current work. */
+  status: 'idle' | 'waiting' | 'conflict' | 'error';
+  message: string;
+  syncing: boolean;
+  lastVersionId: string | null;
+  syncedAt: string | null;
+}
+
+export interface GithubState {
+  /** Null until the signed-in user connects GitHub. */
+  connection: { login: string; repositories: GithubRepository[] } | null;
+  /** The repository this site syncs with. */
+  link: GithubLink | null;
+}
+
 export interface OwnerProfile {
   id: string;
   name: string;

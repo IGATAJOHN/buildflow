@@ -75,6 +75,24 @@ type ChatMessageRow = {
   created_at: string;
 };
 
+type GithubConnectionRow = {
+  owner_id: string;
+  login: string | null;
+  repositories: { id: number; installationId: number; name: string; private: boolean }[];
+  refreshed_at: string | null;
+};
+
+type GithubLinkRow = {
+  site_id: string;
+  repo_name: string;
+  status: 'idle' | 'waiting' | 'conflict' | 'error';
+  message: string;
+  last_sha: string | null;
+  last_version_id: string | null;
+  synced_at: string | null;
+  claimed_at: string | null;
+};
+
 export interface Database {
   public: {
     Tables: {
@@ -100,6 +118,8 @@ export interface Database {
       site_versions: { Row: SiteVersionRow; Insert: never; Update: never; Relationships: [] };
       chat_messages: { Row: ChatMessageRow; Insert: never; Update: never; Relationships: [] };
       credit_packs: { Row: CreditPackRow; Insert: never; Update: never; Relationships: [] };
+      github_connections: { Row: GithubConnectionRow; Insert: never; Update: never; Relationships: [] };
+      github_links: { Row: GithubLinkRow; Insert: never; Update: never; Relationships: [] };
       purchases: { Row: PurchaseRow; Insert: never; Update: never; Relationships: [] };
     };
     Views: Record<string, never>;

@@ -188,6 +188,12 @@ async function fetchVersionFiles(versionId: string): Promise<SiteFiles> {
   return data.files;
 }
 
+async function callGithub(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const { data, error } = await getSupabaseClient().functions.invoke<unknown>('github', { body });
+  if (error) return throwFunctionError(error);
+  return isRecord(data) ? data : {};
+}
+
 async function throwFunctionError(error: Error): Promise<never> {
   if (error instanceof FunctionsHttpError && error.context instanceof Response) {
     const response = error.context;
@@ -206,7 +212,7 @@ async function throwFunctionError(error: Error): Promise<never> {
     }
     throw mapError({ status: response.status, message: error.message });
   }
-  throw new ApiError('NETWORK_ERROR', 'The request could not reach the publishing service.');
+  throw new ApiError('NETWORK_ERROR', 'The request could not reach the server.');
 }
 
 async function publicSiteRequest(slug: string): Promise<PublicSite> {
@@ -452,7 +458,7 @@ export const supabaseClient: ApiClient = {
       });
     } catch {
       // Nothing was accepted, so this isn't the "server carries on" case.
-      throw new ApiError('UNAVAILABLE', 'We couldn’t reach BuildFlow. Check your connection and try again.');
+      throw new ApiError('UNAVAILABLE', 'We couldn’t reach PageZuri. Check your connection and try again.');
     }
     if (!response.ok || !response.body) {
       const body: unknown = await response.json().catch(() => undefined);
@@ -461,7 +467,7 @@ export const supabaseClient: ApiClient = {
         typeof payload?.code === 'string' && SERVER_ERROR_CODES.includes(payload.code)
           ? (payload.code as ApiErrorCode)
           : mapError({ status: response.status }).code,
-        typeof payload?.message === 'string' ? payload.message : 'BuildFlow is unavailable right now. Please try again.',
+        typeof payload?.message === 'string' ? payload.message : 'PageZuri is unavailable right now. Please try again.',
       );
     }
     try {
@@ -522,6 +528,58 @@ export const supabaseClient: ApiClient = {
       throw new ApiError('INTERNAL_ERROR', 'The payment response was invalid.');
     }
     return { paid: data.paid, credits: data.credits };
+  },
+
+  async getGithub(siteId) {
+    const supabase = getSupabaseClient();
+    const [connection, link] = await Promise.all([
+      supabase.from('github_connections').select('login, repositories').maybeSingle(),
+      supabase.from('github_links')
+        .select('repo_name, status, message, last_version_id, synced_at, claimed_at')
+        .eq('site_id', siteId).maybeSingle(),
+    ]);
+    if (connection.error) throw mapError(connection.error);
+    if (link.error) throw mapError(link.error);
+    const row = link.data;
+    return {
+      connection: connection.data?.login
+        ? { login: connection.data.login, repositories: connection.data.repositories }
+        : null,
+      link: row && {
+        repoName: row.repo_name,
+        status: row.status,
+        message: row.message,
+        // A sync that was cut off never reports back; the server takes over after two minutes.
+        syncing: row.claimed_at !== null && Date.now() - Date.parse(row.claimed_at) < 120_000,
+        lastVersionId: row.last_version_id,
+        syncedAt: row.synced_at,
+      },
+    };
+  },
+
+  async connectGithub(siteId, install) {
+    const { url } = await callGithub({ action: 'connect', siteId, install });
+    if (typeof url !== 'string' || !url.startsWith('https://github.com/')) {
+      throw new ApiError('INTERNAL_ERROR', 'GitHub could not be opened.');
+    }
+    return url;
+  },
+
+  async finishGithub(code, state) {
+    const { siteId } = await callGithub({ action: 'finish', code, state });
+    return typeof siteId === 'string' ? siteId : null;
+  },
+
+  async linkGithub(siteId, repoId) {
+    await callGithub({ action: 'link', siteId, repoId });
+  },
+
+  async syncGithub(siteId, prefer) {
+    await callGithub({ action: 'sync', siteId, prefer });
+  },
+
+  async unlinkGithub(siteId) {
+    await callGithub({ action: 'unlink', siteId });
   },
 
   async publishSite(siteId, publish) {

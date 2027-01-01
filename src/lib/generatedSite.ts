@@ -2,7 +2,7 @@ import type { SiteFiles } from '../types/domain';
 
 /**
  * Generated sites are untrusted code. They only ever run in an iframe sandboxed without
- * `allow-same-origin`, so they can't reach the BuildFlow page, its storage, or the user's session.
+ * `allow-same-origin`, so they can't reach the PageZuri page, its storage, or the user's session.
  * This policy also blocks network requests and remote scripts.
  */
 const POLICY = [
@@ -17,7 +17,7 @@ const POLICY = [
   "base-uri 'none'",
 ].join('; ');
 
-export const NAVIGATE_MESSAGE = 'buildflow:navigate';
+export const NAVIGATE_MESSAGE = 'pagezuri:navigate';
 
 /** Turns links between pages into messages, because a srcdoc page has no address of its own. */
 const BRIDGE = `document.addEventListener('click',function(e){

@@ -1,4 +1,4 @@
-# BuildFlow
+# PageZuri
 
 An AI website builder: people describe the site they want in a chat, watch it appear in a live
 preview, ask for changes, go back to earlier versions, and publish at a platform slug.
@@ -71,6 +71,28 @@ stored. Credits are only given after our server confirms the payment with Paysta
 - **Before launch:** with an `sk_test_` key, anyone can get credits with Paystack's public test
   cards. Switch to the live key before opening the app to the public, then delete test payments:
   `delete from purchases where is_test;`
+
+## GitHub sync
+
+A site can be linked to one repository. Every new version is committed to its default branch, and
+pushes to that branch become new versions, which go live when the site is published.
+
+- Only `.html`, `.css` and `.js` files at the top level sync. Everything else is left alone.
+- Changes to different files are combined. If the same file changed on both sides, the owner chooses.
+- People can only link repositories they can write to on GitHub. That is checked when they link: if
+  they lose access later, the link keeps working until someone unlinks it or removes the app.
+- GitHub tokens are never stored.
+
+To set it up, [register a GitHub App](https://github.com/settings/apps/new):
+
+1. **Callback URL** and **Setup URL**: `<APP_URL>/github`. Tick "Redirect on update". Leave "Request
+   user authorization (OAuth) during installation" unticked.
+2. **Webhook URL**: `https://<project-ref>.supabase.co/functions/v1/github-webhook`, with a long
+   random secret.
+3. **Repository permissions**: Contents, read and write. **Subscribe to events**: Push.
+4. **Where can this app be installed**: any account.
+5. Create a client secret and a private key, then set the `GITHUB_*` secrets listed in
+   `supabase/functions/.env.example`, and `APP_URL`.
 
 ## Layout
 

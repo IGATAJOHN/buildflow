@@ -26,6 +26,7 @@ function setup(answers: Answer[], options: {
   const started: string[] = [];
   const prompts: string[] = [];
   const background: Promise<void>[] = [];
+  const synced: string[] = [];
   const base = new InMemorySiteRepository([
     makeSite({ current_version_id: options.files ? 'v1' : null }),
   ]);
@@ -71,8 +72,12 @@ function setup(answers: Answer[], options: {
     deadlineMs: options.deadlineMs ?? 5000,
     logger: logs.logger,
     runInBackground: (work) => background.push(work),
+    afterwards: (siteId) => {
+      synced.push(`${siteId} after ${finished.length}`);
+      return Promise.resolve();
+    },
   });
-  return { handler, finished, started, prompts, background, logs };
+  return { synced, repository, handler, finished, started, prompts, background, logs };
 }
 
 const post = (token = 'owner-token', message = 'Build a bakery site') =>
@@ -183,4 +188,24 @@ Deno.test('generate-site: rejects before spending anything', async () => {
     assertEquals((await res.json()).error.code, code);
     assertEquals(prompts.length + finished.length, 0);
   }
+});
+
+Deno.test('generate-site: syncs with GitHub after the result is stored, even when it failed', async () => {
+  for (const answer of [HOME, new Error('boom')]) {
+    const { handler, synced, background } = setup([answer]);
+    await (await handler(post())).text();
+    await Promise.all(background);
+    assertEquals(synced, [`${SITE_ID} after 1`]);
+  }
+});
+
+Deno.test('generate-site: builds on a version that arrived just before it started', async () => {
+  const { handler, repository, prompts } = setup([HOME], { files: { 'index.html': 'old' } });
+  const start = repository.startGeneration;
+  repository.startGeneration = (input) => {
+    repository.versions.set('v1', { 'index.html': 'pushed from GitHub' });
+    return start(input);
+  };
+  await (await handler(post())).text();
+  assertStringIncludes(prompts[0], 'pushed from GitHub');
 });

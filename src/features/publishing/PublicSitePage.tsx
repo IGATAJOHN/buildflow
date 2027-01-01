@@ -66,7 +66,7 @@ export function PublicSitePage() {
               : 'Please try again in a moment.'}
           </Body1>
           {notFound ? (
-            <RouterLink to="/sites">Build your own site with BuildFlow</RouterLink>
+            <RouterLink to="/sites">Build your own site with PageZuri</RouterLink>
           ) : (
             <Button icon={<ArrowClockwiseRegular />} onClick={site.reload}>
               Try again

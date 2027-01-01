@@ -6,6 +6,7 @@ import type {
   CreateAccountInput,
   CreatePageInput,
   CreateSiteInput,
+  GithubState,
   Credentials,
   OwnerProfile,
   Page,
@@ -78,6 +79,17 @@ export interface ApiClient {
   startCheckout(packId: string): Promise<string>;
   /** Checks a payment after returning from Paystack, and adds its credits if it went through. */
   confirmPayment(reference: string): Promise<{ paid: boolean; credits: number }>;
+
+  // GitHub
+  getGithub(siteId: string): Promise<GithubState>;
+  /** Returns the address on GitHub to sign in, or with `install` to choose repositories. */
+  connectGithub(siteId?: string, install?: boolean): Promise<string>;
+  /** Completes a sign-in. Returns the site it was started from. */
+  finishGithub(code: string, state: string): Promise<string | null>;
+  linkGithub(siteId: string, repoId: number): Promise<void>;
+  /** `prefer` settles files that were changed in both places. Does nothing for unlinked sites. */
+  syncGithub(siteId: string, prefer?: 'github' | 'pagezuri'): Promise<void>;
+  unlinkGithub(siteId: string): Promise<void>;
 
   // Publishing
   publishSite(siteId: string, publish: boolean): Promise<PublishResult>;

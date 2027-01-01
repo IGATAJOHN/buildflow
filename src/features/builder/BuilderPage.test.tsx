@@ -36,7 +36,7 @@ describe('Site builder', () => {
     await screen.findByText('Built: One');
     const post = (source: Window | null) =>
       act(() => {
-        const data = { type: 'buildflow:navigate', path: 'about.html', hash: '' };
+        const data = { type: 'pagezuri:navigate', path: 'about.html', hash: '' };
         window.dispatchEvent(new MessageEvent('message', { data, source }));
       });
     // The preview starts listening just after it appears, so send until it responds.

@@ -141,6 +141,18 @@ Packs on sale: `id` (text PK), `name`, `credits`, `price_kobo`, `active`, `posit
 One row: `free_credits` (7), `daily_free_prompts` (100, across all accounts that never paid) and
 `daily_failed_prompts` (10 per account).
 
+## `public.github_connections`
+
+One row per user who started connecting GitHub: their `login`, the `repositories` they could write
+to at `refreshed_at`, and the sign-in under way (`auth_*`, never readable by clients). No tokens.
+
+## `public.github_links`
+
+The repository a site syncs with; each repository can be linked once. `last_sha` and
+`last_version_id` are the commit and version that last matched, which is what changes are compared
+with. `status` is `idle`, `waiting`, `conflict` or `error`. `claim_id`, `claimed_at` and `pending`
+keep syncs of one site from overlapping.
+
 ## Functions (RPC, owner only)
 
 `create_site_with_home`, `create_page_with_default_section`, `update_section_and_touch`,
@@ -163,6 +175,11 @@ One row: `free_credits` (7), `daily_free_prompts` (100, across all accounts that
   calls change nothing.
 - `finish_generation` stores the reply, the token use and, if files changed, the new version.
 
+- `claim_github_sync` and `release_github_sync` start and end a sync; one that was cut off can be
+  taken over after two minutes.
+- `import_github_version` saves files from GitHub as a new version, unless an AI request is running
+  or the site has changed meanwhile.
+
 ## Row Level Security
 
 - RLS is enabled on every table.
@@ -174,6 +191,7 @@ One row: `free_credits` (7), `daily_free_prompts` (100, across all accounts that
 - `sections`: owner access via the page → site join.
 - `site_versions`, `chat_messages`: owner may `select` only. `generations`, `billing_settings`: no client access.
 - `credit_packs`: signed-in users may `select` active packs. `purchases`: owner may `select` only.
+- `github_connections`, `github_links`: owner may `select` the non-secret columns only.
 - No `anon` policies: public visitors read published content only through `public-site`.
 
 Recommended indexes: `pages(site_id, position)`, `sections(page_id, position)`
