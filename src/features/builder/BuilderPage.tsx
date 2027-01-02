@@ -226,7 +226,7 @@ function Builder({ siteId }: { siteId: string }) {
         title="Build your site"
         actions={
           <>
-            <GithubButton siteId={siteId} currentVersionId={currentId} onSiteChanged={() => void refresh().catch(() => undefined)} />
+            <GithubButton siteId={siteId} suggestedName={site.slug} currentVersionId={currentId} onSiteChanged={() => void refresh().catch(() => undefined)} />
             <Button icon={<GlobeRegular />} disabled={!currentFiles || busy} onClick={() => navigate(`/sites/${site.id}/publish`)}>
               Review &amp; publish
             </Button>

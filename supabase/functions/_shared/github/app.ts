@@ -19,6 +19,14 @@ export interface GithubRepository {
   private: boolean;
 }
 
+/** The app's installation on someone's own account. */
+export interface GithubAccount {
+  /** False until they accept the permission to create repositories. */
+  canCreate: boolean;
+  /** Makes an empty repository. Fails with a 422 GithubError if the name is taken. */
+  createRepository(input: { name: string; private: boolean }): Promise<GithubRepository>;
+}
+
 /** One repository, as seen by the app. */
 export interface GithubRepo {
   /** Current name and default branch. */
@@ -44,7 +52,12 @@ export interface GithubApp {
   installUrl(): string;
   /** Finishes a sign-in: who it is, and which repositories they can write to through the app. */
   identify(input: { code: string; verifier: string; redirectUrl: string }): Promise<
-    { login: string; repositories: GithubRepository[] }
+    {
+      login: string;
+      repositories: GithubRepository[];
+      /** Null if the app isn't installed on their own account. Works only while they sign in. */
+      account: GithubAccount | null;
+    }
   >;
   openRepo(link: { installationId: number; repoId: number; name: string }): Promise<GithubRepo>;
 }
@@ -137,7 +150,11 @@ export function createGithubApp(
       const token = body.access_token;
       const [user, installations] = await Promise.all([
         json(token, '/user'),
-        listAll<{ id: number }>(token, '/user/installations', 'installations'),
+        listAll<{
+          id: number;
+          account?: { id: number };
+          permissions?: { administration?: string };
+        }>(token, '/user/installations', 'installations'),
       ]);
       const lists = await Promise.all(installations.map(async ({ id }) =>
         (await listAll<{
@@ -156,9 +173,27 @@ export function createGithubApp(
             private: repo.private,
           }))
       ));
+      const own = installations.find(({ account }) => account?.id === user.id);
       return {
         login: String(user.login),
         repositories: lists.flat().sort((a, b) => a.name.localeCompare(b.name)),
+        account: own
+          ? {
+            canCreate: own.permissions?.administration === 'write',
+            async createRepository(input) {
+              const repo = await json(token, '/user/repos', {
+                method: 'POST',
+                body: { name: input.name, private: input.private },
+              });
+              return {
+                id: repo.id,
+                installationId: own.id,
+                name: repo.full_name,
+                private: repo.private,
+              };
+            },
+          }
+          : null,
       };
     },
 

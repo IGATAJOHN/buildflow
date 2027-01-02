@@ -839,6 +839,23 @@
                       },
                       "install": {
                         "type": "boolean"
+                      },
+                      "create": {
+                        "type": "object",
+                        "description": "A new repository to create and link when the sign-in finishes. Needs siteId.",
+                        "required": [
+                          "name",
+                          "private"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "private": {
+                            "type": "boolean"
+                          }
+                        }
                       }
                     }
                   },
@@ -939,13 +956,16 @@
         },
         "responses": {
           "200": {
-            "description": "connect returns url, finish returns siteId, the others an empty object. How a sync went is stored in github_links.",
+            "description": "connect returns url, finish returns siteId (plus url if the app must be installed first, or problem if a new repository could not be set up), the others an empty object. How a sync went is stored in github_links.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
                     "url": {
+                      "type": "string"
+                    },
+                    "problem": {
                       "type": "string"
                     },
                     "siteId": {

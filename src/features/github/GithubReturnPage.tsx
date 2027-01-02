@@ -24,10 +24,12 @@ export function GithubReturnPage() {
         if (params.has('error')) {
           setError('You didn’t connect GitHub. Nothing was changed.');
         } else if (code && state) {
-          const siteId = await api.finishGithub(code, state);
-          navigate(siteId ? `/sites/${siteId}/build?github=open` : '/sites', { replace: true });
+          const { siteId, url, problem } = await api.finishGithub(code, state);
+          if (url) redirectTo(url);
+          else navigate(siteId ? `/sites/${siteId}/build?github=open` : '/sites', { replace: true, state: { githubProblem: problem } });
         } else {
-          // Back from choosing repositories: sign in again, which is instant, to fetch the new list.
+          // Back from choosing repositories: sign in again, which is instant, to fetch the new list
+          // and to create the repository they asked for, if any.
           redirectTo(await api.connectGithub());
         }
       } catch (err) {

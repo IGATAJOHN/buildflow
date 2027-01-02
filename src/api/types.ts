@@ -6,7 +6,9 @@ import type {
   CreateAccountInput,
   CreatePageInput,
   CreateSiteInput,
+  GithubSignIn,
   GithubState,
+  NewGithubRepository,
   Credentials,
   OwnerProfile,
   Page,
@@ -82,10 +84,13 @@ export interface ApiClient {
 
   // GitHub
   getGithub(siteId: string): Promise<GithubState>;
-  /** Returns the address on GitHub to sign in, or with `install` to choose repositories. */
-  connectGithub(siteId?: string, install?: boolean): Promise<string>;
-  /** Completes a sign-in. Returns the site it was started from. */
-  finishGithub(code: string, state: string): Promise<string | null>;
+  /**
+   * Returns the address on GitHub to sign in, or with `install` to choose repositories.
+   * With `create`, signing in makes a new repository and links the site to it.
+   */
+  connectGithub(siteId?: string, options?: { install?: boolean; create?: NewGithubRepository }): Promise<string>;
+  /** Completes a sign-in. */
+  finishGithub(code: string, state: string): Promise<GithubSignIn>;
   linkGithub(siteId: string, repoId: number): Promise<void>;
   /** `prefer` settles files that were changed in both places. Does nothing for unlinked sites. */
   syncGithub(siteId: string, prefer?: 'github' | 'pagezuri'): Promise<void>;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   Badge,
   Body1,
@@ -12,11 +12,15 @@ import {
   DialogSurface,
   DialogTitle,
   DialogTrigger,
+  Divider,
   Field,
+  Input,
   Link,
   MessageBar,
   MessageBarActions,
   MessageBarBody,
+  Radio,
+  RadioGroup,
   Select,
   Spinner,
   makeStyles,
@@ -39,10 +43,13 @@ const useStyles = makeStyles({
 /** Opens the GitHub settings of a site, and keeps an eye on changes coming in from GitHub. */
 export function GithubButton({
   siteId,
+  suggestedName,
   currentVersionId,
   onSiteChanged,
 }: {
   siteId: string;
+  /** For a new repository. */
+  suggestedName: string;
   currentVersionId: string | null;
   /** Called when a sync gave the site a new version. */
   onSiteChanged: () => void;
@@ -53,9 +60,13 @@ export function GithubButton({
   const [open, setOpen] = useState(params.get('github') === 'open');
   const [state, setState] = useState<GithubState>();
   const [loadError, setLoadError] = useState<Error>();
-  const [actionError, setActionError] = useState<string>();
+  const [actionError, setActionError] = useState<string | undefined>(
+    (useLocation().state as { githubProblem?: string } | null)?.githubProblem ?? undefined,
+  );
   const [busy, setBusy] = useState(false);
   const [chosen, setChosen] = useState('');
+  const [newName, setNewName] = useState(suggestedName);
+  const [visibility, setVisibility] = useState('private');
 
   const load = useCallback(async () => {
     try {
@@ -100,7 +111,8 @@ export function GithubButton({
       setBusy(false);
     }
   };
-  const goToGithub = (install: boolean) => run(async () => redirectTo(await api.connectGithub(siteId, install)));
+  const goToGithub = (options?: Parameters<typeof api.connectGithub>[1]) =>
+    run(async () => redirectTo(await api.connectGithub(siteId, options)));
 
   const changeOpen = (next: boolean) => {
     setOpen(next);
@@ -110,6 +122,9 @@ export function GithubButton({
 
   const connection = state?.connection;
   const repositories = connection?.repositories ?? [];
+  // The server applies the same rule.
+  const nameProblem =
+    newName && !/^(?!\.+$)(?!.*\.git$)[\w.-]+$/i.test(newName) ? 'Use letters, numbers, hyphens, dots and underscores.' : undefined;
   const attention = link?.status === 'conflict' || link?.status === 'error';
 
   return (
@@ -136,7 +151,7 @@ export function GithubButton({
                   new version, and your pushes appear here.
                 </Body1>
                 <div>
-                  <Button appearance="primary" disabled={busy} onClick={() => void goToGithub(false)}>
+                  <Button appearance="primary" disabled={busy} onClick={() => void goToGithub()}>
                     Connect GitHub
                   </Button>
                 </div>
@@ -146,6 +161,35 @@ export function GithubButton({
             {state && !link && connection && (
               <>
                 <Body1>Connected as {connection.login}.</Body1>
+                <Field
+                  label="New repository name"
+                  validationState={nameProblem ? 'error' : 'none'}
+                  validationMessage={nameProblem}
+                  hint="We’ll create it in your GitHub account and add this site’s files."
+                >
+                  <Input
+                    value={newName}
+                    maxLength={100}
+                    disabled={busy}
+                    onChange={(_, d) => setNewName(d.value.replace(/\s/g, '-'))}
+                  />
+                </Field>
+                <Field label="Who can see it">
+                  <RadioGroup layout="horizontal" value={visibility} disabled={busy} onChange={(_, d) => setVisibility(d.value)}>
+                    <Radio value="private" label="Only you (private)" />
+                    <Radio value="public" label="Everyone (public)" />
+                  </RadioGroup>
+                </Field>
+                <div>
+                  <Button
+                    appearance="primary"
+                    disabled={busy || !newName || Boolean(nameProblem)}
+                    onClick={() => void goToGithub({ create: { name: newName, private: visibility === 'private' } })}
+                  >
+                    Create repository
+                  </Button>
+                </div>
+                <Divider>or use one you already have</Divider>
                 {repositories.length > 0 ? (
                   <>
                     <Field label="Repository" hint="Use an empty one, or one with your HTML, CSS and JavaScript files at the top level.">
@@ -160,7 +204,6 @@ export function GithubButton({
                     </Field>
                     <div>
                       <Button
-                        appearance="primary"
                         disabled={busy || !chosen}
                         onClick={() => void run(() => api.linkGithub(siteId, Number(chosen)))}
                       >
@@ -172,15 +215,12 @@ export function GithubButton({
                   <Body1>PageZuri can’t use any of your repositories yet. Choose which ones it may use.</Body1>
                 )}
                 <div className={styles.row}>
-                  <Button disabled={busy} appearance={repositories.length > 0 ? 'secondary' : 'primary'} onClick={() => void goToGithub(true)}>
+                  <Button disabled={busy} onClick={() => void goToGithub({ install: true })}>
                     Choose repositories on GitHub
                   </Button>
-                  <Button disabled={busy} onClick={() => void goToGithub(false)}>
+                  <Button disabled={busy} onClick={() => void goToGithub()}>
                     Refresh list
                   </Button>
-                  <Link href="https://github.com/new" target="_blank" rel="noreferrer">
-                    Create a repository
-                  </Link>
                 </div>
               </>
             )}

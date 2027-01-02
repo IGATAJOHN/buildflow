@@ -31,6 +31,13 @@ class FakeGithub {
   /** Runs once, just before the branch moves, to stand for someone pushing at that moment. */
   beforeMove?: () => void;
   refuse?: number;
+  /** The app's installation on the person's own account. */
+  installed = true;
+  administration?: string = 'write';
+  takenName = 'taken';
+  created?: { name: string; private: boolean };
+  /** How many times GitHub says it can't open the repository yet. */
+  notReady = 0;
   lastJwt = '';
   #n = 0;
   id = (kind: string) => `${kind}${++this.#n}`;
@@ -62,8 +69,26 @@ class FakeGithub {
         ? reply({ access_token: 'user-token' })
         : reply({ error: 'bad_verification_code' });
     }
-    if (path === '/user') return reply({ login: 'morgan' });
-    if (path === '/user/installations') return reply({ installations: [{ id: 5 }] });
+    if (path === '/user') return reply({ id: 1, login: 'morgan' });
+    if (path === '/user/installations') {
+      const { administration } = this;
+      return reply({
+        installations: [{
+          id: 5,
+          account: { id: this.installed ? 1 : 2 },
+          permissions: { contents: 'write', administration },
+        }],
+      });
+    }
+    if (path === '/user/repos') {
+      assertEquals([method, token], ['POST', 'user-token']);
+      if (body.name === this.takenName) {
+        return reply({ errors: [{ message: 'name already exists on this account' }] }, 422);
+      }
+      this.created = body;
+      this.name = `morgan/${body.name}`;
+      return reply({ id: 7, full_name: this.name, private: body.private }, 201);
+    }
     if (path === '/user/installations/5/repositories') {
       const repo = (id: number, push: boolean, archived = false) => ({
         id,
@@ -76,6 +101,7 @@ class FakeGithub {
     }
     if (path === '/app/installations/5/access_tokens') {
       this.lastJwt = token!;
+      if (this.notReady-- > 0) return reply({ message: 'not accessible' }, 422);
       assertEquals(body, { repository_ids: [7], permissions: { contents: 'write' } });
       return reply({ token: 'repo-token' }, 201);
     }
@@ -191,12 +217,13 @@ class FakeStore implements GithubStore {
     }
     return Promise.resolve({ status: 'ok' as const, id: this.save(input.files) });
   }
-  startAuth(input: { state: string; verifier: string; siteId?: string }) {
+  startAuth(input: Parameters<GithubStore['startAuth']>[0]) {
     this.auth = {
       state: input.state,
       verifier: input.verifier,
       startedAt: new Date().toISOString(),
       siteId: input.siteId ?? this.auth?.siteId ?? null,
+      create: (input.siteId ? input.create : this.auth?.create) ?? null,
     };
     return Promise.resolve();
   }
@@ -436,6 +463,7 @@ function api(options: Parameters<typeof setup>[0] = {}, configured = true) {
     auth: new FakeAuthVerifier({ owner: { id: OWNER_ID }, other: { id: OTHER_USER_ID } }),
     appUrl: 'https://app.test',
     allowedOrigin: '*',
+    pause: () => Promise.resolve(),
   });
   const call = async (body: unknown, token: string | null = 'owner') => {
     const res = await handler(
@@ -466,6 +494,82 @@ Deno.test('github: connects, lists only writable repositories, links and syncs',
   assertEquals(hub.files, HOME);
   await call({ action: 'unlink', siteId: SITE_ID });
   assertEquals(store.link, null);
+});
+
+/** Signs in the way the web app does, asking for a new repository. */
+async function createRepo(
+  call: ReturnType<typeof api>['call'],
+  create = { name: 'my-site', private: true },
+) {
+  const { body } = await call({ action: 'connect', siteId: SITE_ID, create });
+  const state = new URL(body.url).searchParams.get('state')!;
+  return (await call({ action: 'finish', code: 'good', state })).body;
+}
+
+Deno.test('github: creates a repository for a site, links it and fills it', async () => {
+  const { call, store, hub } = api({ site: HOME });
+  hub.notReady = 2;
+  assertEquals(await createRepo(call), { siteId: SITE_ID });
+  assertEquals(hub.created, { name: 'my-site', private: true });
+  assertEquals(store.link?.repoName, 'morgan/my-site');
+  assertEquals(hub.files, HOME);
+  assertEquals(store.connection?.repositories.at(-1)?.name, 'morgan/my-site');
+});
+
+Deno.test('github: has the app installed first, then creates the repository', async () => {
+  const { call, store, hub } = api({ site: HOME });
+  hub.installed = false;
+  assertEquals(await createRepo(call), {
+    siteId: SITE_ID,
+    url: 'https://github.com/apps/pagezuri/installations/new',
+  });
+  assertEquals(hub.created, undefined);
+  hub.installed = true;
+  const { body } = await call({ action: 'connect' });
+  const state = new URL(body.url).searchParams.get('state')!;
+  assertEquals((await call({ action: 'finish', code: 'good', state })).body, { siteId: SITE_ID });
+  assertEquals(store.link?.repoName, 'morgan/my-site');
+});
+
+Deno.test('github: explains why a repository couldn’t be created', async () => {
+  const cases: [(base: ReturnType<typeof api>) => void, string, boolean][] = [
+    [({ hub }) => hub.takenName = 'my-site', 'already have a repository called my-site', false],
+    [({ hub }) => hub.administration = undefined, 'accept the new permission', false],
+    [({ store }) => void store.createLink(SITE_ID, REPO), 'already linked', false],
+    [({ hub }) => hub.notReady = 9, 'can’t use it yet', true],
+  ];
+  for (const [arrange, text, created] of cases) {
+    const base = api({ site: HOME });
+    arrange(base);
+    const { siteId, problem } = await createRepo(base.call);
+    assertEquals(siteId, SITE_ID);
+    assertStringIncludes(problem, text);
+    assertEquals(Boolean(base.hub.created), created);
+  }
+});
+
+Deno.test('github: creates nothing for old, replaced or invalid requests', async () => {
+  const { call, store, hub } = api({ site: HOME });
+  const create = { name: 'my-site', private: true };
+  const finish = async (url: string) =>
+    await call({
+      action: 'finish',
+      code: 'good',
+      state: new URL(url).searchParams.get('state')!,
+    });
+  await call({ action: 'connect', siteId: SITE_ID, create });
+  store.auth!.create!.requestedAt = new Date(Date.now() - 16 * 60_000).toISOString();
+  await finish((await call({ action: 'connect' })).body.url);
+  await call({ action: 'connect', siteId: SITE_ID, create });
+  await finish((await call({ action: 'connect', siteId: SITE_ID })).body.url);
+  assertEquals(hub.created, undefined);
+
+  for (const name of ['', '..', 'a b', 'a/b', 'site.git', 'x'.repeat(101)]) {
+    const body = { action: 'connect', siteId: SITE_ID, create: { name, private: true } };
+    assertEquals((await call(body)).status, 422, name);
+  }
+  assertEquals((await call({ action: 'connect', create })).status, 422);
+  assertEquals((await call({ action: 'connect', siteId: SITE_ID, create }, 'other')).status, 403);
 });
 
 Deno.test('github: refuses forged, reused, expired and failed sign-ins', async () => {

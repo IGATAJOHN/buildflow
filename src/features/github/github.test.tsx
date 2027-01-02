@@ -38,6 +38,39 @@ describe('GitHub', () => {
     expect(await button('Link repository')).toBeInTheDocument();
   });
 
+  it('creates a repository for the site', async () => {
+    await testApi.client.finishGithub('good', 's');
+    const connect = vi.spyOn(testApi.client, 'connectGithub');
+    const user = userEvent.setup();
+    const first = renderApp(`/sites/${JUNIPER}/build?github=open`);
+    const name = await screen.findByLabelText('New repository name');
+    expect(name).not.toHaveValue('');
+    await user.clear(name);
+    await user.type(name, 'my shop!');
+    expect(await button('Create repository')).toBeDisabled();
+    await user.type(name, '{Backspace}');
+    await user.click(await button('Create repository'));
+    await waitFor(() => expect(redirectTo).toHaveBeenCalled());
+    expect(connect).toHaveBeenCalledWith(JUNIPER, { create: { name: 'my-shop', private: true } });
+    first.unmount();
+
+    renderApp('/github?code=good&state=s');
+    expect(await screen.findByText('Up to date')).toBeInTheDocument();
+    expect(screen.getByText('morgan/my-shop')).toBeInTheDocument();
+  });
+
+  it('explains why a repository wasn’t created, or has the app installed first', async () => {
+    await testApi.client.connectGithub(JUNIPER, { create: { name: 'taken', private: true } });
+    const first = renderApp('/github?code=good&state=s');
+    expect(await screen.findByText(/already have a repository called taken/)).toBeInTheDocument();
+    expect(await button('Create repository')).toBeInTheDocument();
+    first.unmount();
+
+    await testApi.client.connectGithub(JUNIPER, { create: { name: 'not-installed', private: true } });
+    renderApp('/github?code=good&state=s');
+    await waitFor(() => expect(redirectTo).toHaveBeenCalledWith('https://github.com/apps/test/installations/new'));
+  });
+
   it('asks which copy to keep and shows the result in the builder', async () => {
     await testApi.client.sendPrompt(JUNIPER, 'A bakery', () => undefined);
     await testApi.client.linkGithub(JUNIPER, 7);

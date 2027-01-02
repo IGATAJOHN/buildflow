@@ -145,7 +145,8 @@ free requests) and
 ## `public.github_connections`
 
 One row per user who started connecting GitHub: their `login`, the `repositories` they could write
-to at `refreshed_at`, and the sign-in under way (`auth_*`, never readable by clients). No tokens.
+to at `refreshed_at`, and the sign-in under way (`auth_*`, never readable by clients), with the
+new repository to create when it finishes (`auth_create`). No tokens.
 
 ## `public.github_links`
 

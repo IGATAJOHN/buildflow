@@ -36,17 +36,32 @@ export interface SyncStore {
   }): Promise<{ status: 'ok'; id: string } | { status: 'busy' } | { status: 'changed' }>;
 }
 
+/** A repository to make once the person has signed in. */
+export interface NewRepository {
+  name: string;
+  private: boolean;
+  requestedAt: string;
+}
+
 export interface GithubStore extends SyncStore {
   startAuth(input: {
     ownerId: string;
     state: string;
     verifier: string;
-    /** Left as it was when undefined. */
+    /** When undefined, the site and the new repository asked for stay as they were. */
     siteId?: string;
+    create?: NewRepository;
   }): Promise<void>;
   /** Returns the sign-in under way and ends it, so a code can only be used once. */
   takeAuth(ownerId: string): Promise<
-    { state: string; verifier: string; startedAt: string; siteId: string | null } | null
+    | {
+      state: string;
+      verifier: string;
+      startedAt: string;
+      siteId: string | null;
+      create: NewRepository | null;
+    }
+    | null
   >;
   saveConnection(ownerId: string, login: string, repositories: GithubRepository[]): Promise<void>;
   getConnection(ownerId: string): Promise<
@@ -156,7 +171,7 @@ export class SupabaseGithubStore implements GithubStore {
         auth_state: input.state,
         auth_verifier: input.verifier,
         auth_started_at: new Date().toISOString(),
-        ...(input.siteId ? { auth_site_id: input.siteId } : {}),
+        ...(input.siteId ? { auth_site_id: input.siteId, auth_create: input.create ?? null } : {}),
       }),
     );
   }
@@ -168,19 +183,21 @@ export class SupabaseGithubStore implements GithubStore {
         auth_verifier: string | null;
         auth_started_at: string | null;
         auth_site_id: string | null;
+        auth_create: NewRepository | null;
       }
       | null
     >(
       'takeAuth',
       await this.client.from('github_connections')
-        .select('auth_state, auth_verifier, auth_started_at, auth_site_id')
+        .select('auth_state, auth_verifier, auth_started_at, auth_site_id, auth_create')
         .eq('owner_id', ownerId).maybeSingle(),
     );
     if (!row?.auth_state || !row.auth_verifier || !row.auth_started_at) return null;
     // Only one of two simultaneous requests gets to use it.
     const taken = unwrap<unknown[]>(
       'takeAuth',
-      await this.client.from('github_connections').update({ auth_state: null, auth_verifier: null })
+      await this.client.from('github_connections')
+        .update({ auth_state: null, auth_verifier: null, auth_create: null })
         .eq('owner_id', ownerId).eq('auth_state', row.auth_state).select('owner_id'),
     );
     return taken.length === 0 ? null : {
@@ -188,6 +205,7 @@ export class SupabaseGithubStore implements GithubStore {
       verifier: row.auth_verifier,
       startedAt: row.auth_started_at,
       siteId: row.auth_site_id,
+      create: row.auth_create,
     };
   }
 

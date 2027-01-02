@@ -194,6 +194,13 @@ async function callGithub(body: Record<string, unknown>): Promise<Record<string,
   return isRecord(data) ? data : {};
 }
 
+function githubUrl(url: unknown): string {
+  if (typeof url !== 'string' || !url.startsWith('https://github.com/')) {
+    throw new ApiError('INTERNAL_ERROR', 'GitHub could not be opened.');
+  }
+  return url;
+}
+
 async function throwFunctionError(error: Error): Promise<never> {
   if (error instanceof FunctionsHttpError && error.context instanceof Response) {
     const response = error.context;
@@ -556,17 +563,18 @@ export const supabaseClient: ApiClient = {
     };
   },
 
-  async connectGithub(siteId, install) {
-    const { url } = await callGithub({ action: 'connect', siteId, install });
-    if (typeof url !== 'string' || !url.startsWith('https://github.com/')) {
-      throw new ApiError('INTERNAL_ERROR', 'GitHub could not be opened.');
-    }
-    return url;
+  async connectGithub(siteId, options) {
+    const { url } = await callGithub({ action: 'connect', siteId, ...options });
+    return githubUrl(url);
   },
 
   async finishGithub(code, state) {
-    const { siteId } = await callGithub({ action: 'finish', code, state });
-    return typeof siteId === 'string' ? siteId : null;
+    const { siteId, url, problem } = await callGithub({ action: 'finish', code, state });
+    return {
+      siteId: typeof siteId === 'string' ? siteId : null,
+      url: url === undefined ? null : githubUrl(url),
+      problem: typeof problem === 'string' ? problem : null,
+    };
   },
 
   async linkGithub(siteId, repoId) {

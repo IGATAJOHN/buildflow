@@ -6,7 +6,7 @@ const USES = [
   ['Your chat messages, sites and their earlier versions', 'To build, save and publish your websites.', 'Our agreement with you'],
   ['How many requests you make, when, and their size', 'To count credits, prevent abuse and control costs.', 'Our agreement with you, and our legitimate interest in running PageZuri safely'],
   ['Purchases: pack, amount, date and payment reference', 'To give you credits, handle refunds and keep accounts.', 'Our agreement with you, and our legal duties'],
-  ['GitHub username and the repositories you allow (only if you connect GitHub)', 'To link a site and keep it in sync. We don’t store your GitHub password or access tokens.', 'Our agreement with you'],
+  ['GitHub username and the repositories you allow (only if you connect GitHub)', 'To link a site, create a repository when you ask for one, and keep them in sync. We don’t store your GitHub password or access tokens.', 'Our agreement with you'],
   ['Technical records such as IP address, browser and time of visit', 'To deliver pages, fix faults and keep PageZuri secure. Our hosting companies collect these.', 'Our legitimate interest in security'],
   ['Your choice about email updates', 'To send product news if you want it.', 'Your consent'],
 ];

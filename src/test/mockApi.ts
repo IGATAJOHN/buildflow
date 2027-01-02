@@ -2,7 +2,7 @@ import { ApiError } from '../api/errors';
 import type { ApiClient } from '../api/types';
 import { allChecksPassed, runPublishChecks } from '../lib/publishChecks';
 import { isValidSlug } from '../lib/slug';
-import type { ActivityEvent, ActivityKind, Billing, GithubState, OwnerProfile, Page, ChatMessage, PublicSite, Section, SiteFiles, SiteSummary, SiteVersion } from '../types/domain';
+import type { ActivityEvent, ActivityKind, Billing, GithubState, NewGithubRepository, OwnerProfile, Page, ChatMessage, PublicSite, Section, SiteFiles, SiteSummary, SiteVersion } from '../types/domain';
 
 type TestDataState = 'data' | 'empty' | 'error';
 const northlineId = '1a6b9c3e-5d21-4f8a-b7e0-2c4d6e8f0a11';
@@ -163,7 +163,7 @@ function createTestClient(): ApiClient {
     ],
     purchases: [],
   };
-  const github: { connection: GithubState['connection']; links: Map<string, NonNullable<GithubState['link']>>; siteId: string | null } = {
+  const github: { connection: GithubState['connection']; links: Map<string, NonNullable<GithubState['link']>>; siteId: string | null; create?: NewGithubRepository } = {
     connection: null, links: new Map(), siteId: null,
   };
   const filesOf = (site: SiteSummary) => versions.find((v) => v.id === site.currentVersionId)?.files ?? null;
@@ -403,14 +403,22 @@ function createTestClient(): ApiClient {
     async getGithub(siteId) {
       return clone({ connection: github.connection, link: github.links.get(siteId) ?? null });
     },
-    async connectGithub(siteId, install) {
-      github.siteId = siteId ?? github.siteId;
-      return install ? 'https://github.com/apps/test/installations/new' : 'https://github.com/login/oauth/authorize?state=s';
+    async connectGithub(siteId, options) {
+      if (siteId) Object.assign(github, { siteId, create: options?.create });
+      return options?.install ? 'https://github.com/apps/test/installations/new' : 'https://github.com/login/oauth/authorize?state=s';
     },
     async finishGithub(code) {
       if (code !== 'good') throw new ApiError('VALIDATION_FAILED', 'This GitHub sign-in has expired. Please try again.');
       github.connection = { login: 'morgan', repositories: [{ id: 7, name: 'morgan/bakery', private: true }] };
-      return github.siteId;
+      const { siteId, create } = github;
+      github.create = undefined;
+      if (create?.name === 'taken') return { siteId, url: null, problem: 'You already have a repository called taken. Choose another name.' };
+      if (create?.name === 'not-installed') return { siteId, url: 'https://github.com/apps/test/installations/new', problem: null };
+      if (siteId && create) {
+        await this.linkGithub(siteId, 8);
+        github.links.get(siteId)!.repoName = `morgan/${create.name}`;
+      }
+      return { siteId, url: null, problem: null };
     },
     async linkGithub(siteId) {
       const site = testSites.find((item) => item.id === siteId);

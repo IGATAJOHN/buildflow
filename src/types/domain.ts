@@ -215,6 +215,21 @@ export interface GithubLink {
   syncedAt: string | null;
 }
 
+export interface NewGithubRepository {
+  /** Without the owner. */
+  name: string;
+  private: boolean;
+}
+
+export interface GithubSignIn {
+  /** The site it was started from. */
+  siteId: string | null;
+  /** Where to go on GitHub to install the app, which comes before creating a repository. */
+  url: string | null;
+  /** Why a new repository couldn't be set up. */
+  problem: string | null;
+}
+
 export interface GithubState {
   /** Null until the signed-in user connects GitHub. */
   connection: { login: string; repositories: GithubRepository[] } | null;

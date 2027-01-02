@@ -35,11 +35,17 @@ export const paystackEventSchema = z.object({
   data: z.object({ reference: z.string().max(100).optional() }),
 });
 
+/** The names GitHub accepts as they are. It would quietly change any other. */
+const repositoryNameSchema = z.string().max(100)
+  .regex(/^(?!\.+$)(?!.*\.git$)[\w.-]+$/i, 'Use letters, numbers, hyphens, dots and underscores.');
+
 export const githubRequestSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('connect'),
     siteId: z.string().uuid().optional(),
     install: z.boolean().optional(),
+    /** Makes a new repository for the site once they have signed in. */
+    create: z.object({ name: repositoryNameSchema, private: z.boolean() }).optional(),
   }),
   z.object({
     action: z.literal('finish'),
