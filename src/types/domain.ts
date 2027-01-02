@@ -47,6 +47,8 @@ export interface ChatMessage {
 export interface BuilderState {
   /** The signed-in user's remaining credits. */
   credits: number;
+  /** When free credits next come back. */
+  creditsResetAt: string;
   site: SiteSummary;
   /** Oldest first. */
   messages: ChatMessage[];
@@ -187,8 +189,10 @@ export interface Purchase {
 
 export interface Billing {
   balance: number;
-  /** How many credits every account starts with. */
-  freeCredits: number;
+  /** The free allowance: `perDay` credits, on up to `daysPerMonth` days of each month. */
+  free: { left: number; perDay: number; daysPerMonth: number; resetsAt: string };
+  /** Credits left from packs. These don't expire. */
+  bought: number;
   packs: CreditPack[];
   /** Completed payments, newest first. */
   purchases: Purchase[];

@@ -154,11 +154,12 @@ function createTestClient(): ApiClient {
   const versions: (SiteVersion & { siteId: string; files: SiteFiles })[] = [];
   const messages: (ChatMessage & { siteId: string })[] = [];
   const billing: Billing = {
-    balance: 7,
-    freeCredits: 7,
+    balance: 5,
+    free: { left: 5, perDay: 5, daysPerMonth: 5, resetsAt: '2026-12-18T00:00:00Z' },
+    bought: 0,
     packs: [
-      { id: 'small', name: 'Small', credits: 15, priceKobo: 500_000 },
-      { id: 'large', name: 'Large', credits: 70, priceKobo: 2_000_000 },
+      { id: 'medium', name: 'Starter', credits: 32, priceKobo: 1_000_000 },
+      { id: 'large', name: 'Plus', credits: 70, priceKobo: 2_000_000 },
     ],
     purchases: [],
   };
@@ -350,6 +351,7 @@ function createTestClient(): ApiClient {
         messages: clone(messages.filter((m) => m.siteId === siteId)),
         versions: clone(versions.filter((v) => v.siteId === siteId).reverse()),
         credits: billing.balance,
+        creditsResetAt: billing.free.resetsAt,
         files: clone(filesOf(site)),
       };
     },
@@ -362,6 +364,8 @@ function createTestClient(): ApiClient {
       const site = testSites.find((item) => item.id === siteId);
       if (!site) throw new ApiError('NOT_FOUND', 'Site not found.');
       if (billing.balance < 1) throw new ApiError('NO_CREDITS', 'You’ve used all your credits. Upgrade to keep building.');
+      if (billing.free.left > 0) billing.free.left -= 1;
+      else billing.bought -= 1;
       billing.balance -= 1;
       onProgress('Writing the home page');
       say(siteId, 'user', message);
@@ -385,12 +389,13 @@ function createTestClient(): ApiClient {
     async startCheckout(packId) {
       return `https://checkout.paystack.com/${packId}`;
     },
-    // References look like "paid-small"; anything else is a payment that didn't go through.
+    // References look like "paid-medium"; anything else is a payment that didn't go through.
     async confirmPayment(reference) {
       const pack = billing.packs.find((item) => reference === `paid-${item.id}`);
       if (!pack) return { paid: false, credits: 0 };
       if (!billing.purchases.some((item) => item.id === reference)) {
         billing.balance += pack.credits;
+        billing.bought += pack.credits;
         billing.purchases.unshift({ id: reference, packName: pack.name, credits: pack.credits, priceKobo: pack.priceKobo, paidAt: '2026-12-17T10:00:00Z', refunded: false, isTest: true });
       }
       return { paid: true, credits: pack.credits };

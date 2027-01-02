@@ -57,12 +57,13 @@ spending limit on the key's workspace. Without a key, the chat says the builder 
 
 ## Credits and payments
 
-Accounts start with 7 free credits and buy packs through Paystack. One completed message uses one
+Everyone gets 5 free credits a day on up to 5 days a month, and can buy packs through Paystack. Days
+and months start at 1am in Lagos (midnight UTC). Free credits are used first and don't carry over. One completed message uses one
 credit; failed ones are free. The balance is calculated from `purchases` and `generations`, never
 stored. Credits are only given after our server confirms the payment with Paystack.
 
-- **Prices:** edit the `credit_packs` table (`price_kobo`: 100 kobo = ₦1). The starting prices are
-  placeholders. Free credits and daily safety limits are in `billing_settings`.
+- **Prices:** edit the `credit_packs` table (`price_kobo`: 100 kobo = ₦1). Packs start at
+  ₦10,000. The free allowance and daily safety limits are in `billing_settings`.
 - **Secrets:** `PAYSTACK_SECRET_KEY`, `APP_URL` and optionally `PAYSTACK_SPLIT_CODE`, a split group
   that shares each payment between bank accounts (see `supabase/functions/.env.example`).
 - **Webhook:** in Paystack, set the webhook URL to

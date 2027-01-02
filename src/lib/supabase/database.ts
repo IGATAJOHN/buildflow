@@ -144,7 +144,7 @@ export interface Database {
       };
       get_credits: {
         Args: Record<string, never>;
-        Returns: { balance: number; free: number };
+        Returns: { balance: number; free: number; free_days: number; free_left: number; bought_left: number; resets_at: string };
       };
       restore_version: {
         Args: { p_version_id: string };

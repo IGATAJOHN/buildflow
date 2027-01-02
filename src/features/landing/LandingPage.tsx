@@ -15,8 +15,9 @@ const STEPS = [
 const QUESTIONS = [
   ['Do I need to know how to code?', 'No. You write ordinary sentences and PageZuri writes the code.'],
   ['What is a credit?', 'One finished message to the builder uses one credit. If a message fails, it’s free. Previewing, publishing and going back to an earlier version are free too.'],
+  ['When do free credits come back?', 'At 1am Nigerian time. You can use them on 5 days each month, then they start again on the 1st. Unused free credits don’t carry over.'],
   ['Can I use my own domain name?', 'Not yet. For now your site gets an address on pagezuri.com.'],
-  ['How do I pay?', 'In naira, through Paystack. You buy credits when you need them. There is no subscription.'],
+  ['How do I pay?', 'In naira, through Paystack. Packs start at ₦10,000, the credits don’t expire, and there is no subscription.'],
 ];
 
 export function LandingPage() {
@@ -82,7 +83,7 @@ function Landing() {
               />
               <button type="submit" className={css.primary}>Build my website</button>
             </form>
-            <p className={css.note}>Your first 7 credits are free. No card needed.</p>
+            <p className={css.note}>5 free credits a day, on 5 days each month. No card needed.</p>
           </div>
 
           <div className={css.demo}>
@@ -117,7 +118,7 @@ function Landing() {
         <section id="pricing" className={css.pricing}>
           <div>
             <h2>Start free. Top up when you need to.</h2>
-            <p>Every account starts with 7 credits, enough to build a first site and make a few changes. After that, buy credits in naira. No monthly fee.</p>
+            <p>Get 5 free credits a day, on up to 5 days each month. When you want to build more, credit packs start at ₦10,000. No monthly fee.</p>
           </div>
           <Link to="/create-account" className={css.primary}>Create a free account</Link>
         </section>

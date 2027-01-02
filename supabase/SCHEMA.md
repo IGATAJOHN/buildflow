@@ -138,7 +138,8 @@ Packs on sale: `id` (text PK), `name`, `credits`, `price_kobo`, `active`, `posit
 
 ## `public.billing_settings`
 
-One row: `free_credits` (7), `daily_free_prompts` (100, across all accounts that never paid) and
+One row: `free_per_day` (5), `free_days_per_month` (5), `daily_free_prompts` (100, across everyone's
+free requests) and
 `daily_failed_prompts` (10 per account).
 
 ## `public.github_connections`
@@ -163,14 +164,15 @@ keep syncs of one site from overlapping.
 `restore_version(p_version_id)` copies an earlier version to a new current one. It is
 `security definer`, because owners can't write versions directly, and checks ownership itself.
 
-`get_credits()` returns the caller's `{ balance, free }`.
+`get_credits()` returns the caller's `{ balance, free, free_days, free_left, bought_left, resets_at }`.
 
 ## Functions (service role only)
 
 - `start_generation` reserves an AI request and stores the user's message. It returns `ok`, `busy`
   (one request at a time per site), `no_credits`, `too_many_failures` or `free_limit`.
-- `credit_balance` = `billing_settings.free_credits` + paid purchases − running and succeeded
-  generations, never below 0.
+- `credit_details` works out the free credits left today, the bought credits left (paid purchases −
+  running and succeeded generations that weren't free) and when free ones return. `credit_balance` is
+  the two added together. `generations.is_free` records which kind each request used.
 - `complete_purchase` marks a pending purchase paid if the amount and currency are right. Repeat
   calls change nothing.
 - `finish_generation` stores the reply, the token use and, if files changed, the new version.

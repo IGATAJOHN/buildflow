@@ -424,6 +424,7 @@ export const supabaseClient: ApiClient = {
         .reverse(),
       versions: versions.data.map((row) => ({ id: row.id, number: row.number, summary: row.summary, createdAt: row.created_at })),
       credits: credits.data.balance,
+      creditsResetAt: credits.data.resets_at,
       files: versionId ? await fetchVersionFiles(versionId) : null,
     };
   },
@@ -490,7 +491,13 @@ export const supabaseClient: ApiClient = {
     if (purchases.error) throw mapError(purchases.error);
     return {
       balance: credits.data.balance,
-      freeCredits: credits.data.free,
+      free: {
+        left: credits.data.free_left,
+        perDay: credits.data.free,
+        daysPerMonth: credits.data.free_days,
+        resetsAt: credits.data.resets_at,
+      },
+      bought: credits.data.bought_left,
       packs: packs.data.map((row) => ({ id: row.id, name: row.name, credits: row.credits, priceKobo: row.price_kobo })),
       purchases: purchases.data.map((row) => ({
         id: row.id,

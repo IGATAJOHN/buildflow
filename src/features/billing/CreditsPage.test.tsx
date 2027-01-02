@@ -19,15 +19,16 @@ describe('Credits', () => {
 
   it('shows the balance and packs, and opens Paystack to buy one', async () => {
     renderApp('/credits');
-    expect(await screen.findByText('7 credits left')).toBeInTheDocument();
+    expect(await screen.findByText('5 credits left')).toBeInTheDocument();
+    expect(screen.getByText(/5 free credits a day, on up to 5 days each month/)).toBeInTheDocument();
     expect(screen.getByText('₦20,000')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Buy Large' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Buy Plus' }));
     await waitFor(() => expect(redirectTo).toHaveBeenCalledWith('https://checkout.paystack.com/large'));
   });
 
   it('explains when checkout can’t start and lets people try again', async () => {
     renderApp('/credits');
-    const buy = await screen.findByRole('button', { name: 'Buy Small' });
+    const buy = await screen.findByRole('button', { name: 'Buy Starter' });
     vi.spyOn(testApi.client, 'startCheckout').mockRejectedValueOnce(new ApiError('UNAVAILABLE', 'Payments aren’t set up yet.'));
     await userEvent.click(buy);
     expect(await screen.findByText('Payments aren’t set up yet.')).toBeInTheDocument();
@@ -36,23 +37,24 @@ describe('Credits', () => {
   });
 
   it('adds credits after returning from a payment', async () => {
-    renderApp('/credits?trxref=paid-small&reference=paid-small');
+    renderApp('/credits?trxref=paid-medium&reference=paid-medium');
     expect(await screen.findByText('Payment received')).toBeInTheDocument();
-    expect(await screen.findByText('22 credits left')).toBeInTheDocument();
+    expect(await screen.findByText('37 credits left')).toBeInTheDocument();
+    expect(screen.getByText(/5 free and 32 bought/)).toBeInTheDocument();
     expect(screen.getByText('Test payment')).toBeInTheDocument();
   });
 
   it('says when a payment isn’t confirmed and can check again', async () => {
     renderApp('/credits?reference=cancelled');
     expect(await screen.findByText('We couldn’t confirm your payment yet')).toBeInTheDocument();
-    expect(await screen.findByText('7 credits left')).toBeInTheDocument();
-    vi.spyOn(testApi.client, 'confirmPayment').mockResolvedValueOnce({ paid: true, credits: 15 });
+    expect(await screen.findByText('5 credits left')).toBeInTheDocument();
+    vi.spyOn(testApi.client, 'confirmPayment').mockResolvedValueOnce({ paid: true, credits: 32 });
     await userEvent.click(screen.getByRole('button', { name: 'Check again' }));
     expect(await screen.findByText('Payment received')).toBeInTheDocument();
   });
 
   it('stops the chat at zero credits and offers an upgrade', async () => {
-    for (let i = 0; i < 6; i++) await testApi.client.sendPrompt(JUNIPER, `Change ${i}`, () => undefined);
+    for (let i = 0; i < 4; i++) await testApi.client.sendPrompt(JUNIPER, `Change ${i}`, () => undefined);
     const user = userEvent.setup();
     renderApp(`/sites/${JUNIPER}/build`);
     expect(await screen.findByText('1 credit left')).toBeInTheDocument();
@@ -62,5 +64,6 @@ describe('Credits', () => {
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Upgrade' }));
     expect(await screen.findByText('0 credits left')).toBeInTheDocument();
+    expect(screen.getByText(/Your next free credits arrive/)).toBeInTheDocument();
   });
 });

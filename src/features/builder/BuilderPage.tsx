@@ -153,7 +153,7 @@ function Builder({ siteId }: { siteId: string }) {
     );
   }
 
-  const { site, messages, versions, credits, files: currentFiles } = builder.state.data;
+  const { site, messages, versions, credits, creditsResetAt, files: currentFiles } = builder.state.data;
   const files = viewing?.files ?? currentFiles;
   const pages = files ? listGeneratedPages(files) : [];
   const shown = files && Object.hasOwn(files, location.path) ? location : HOME;
@@ -279,7 +279,9 @@ function Builder({ siteId }: { siteId: string }) {
           </div>
           {outOfCredits && (
             <MessageBar intent="warning" layout="multiline">
-              <MessageBarBody>You’ve used all your credits. Your site and its versions are safe.</MessageBarBody>
+              <MessageBarBody>
+                You’ve used all your credits for now. Free ones come back {formatDateTime(creditsResetAt)}. Your site and its versions are safe.
+              </MessageBarBody>
               <MessageBarActions>
                 <Button appearance="primary" onClick={() => navigate('/credits')}>
                   Upgrade

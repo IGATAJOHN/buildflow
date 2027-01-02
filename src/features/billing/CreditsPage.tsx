@@ -120,7 +120,13 @@ export function CreditsPage() {
           <>
             <Card className={styles.card}>
               <Title2>{countCredits(data.balance)} left</Title2>
-              <Body1 className={styles.muted}>Every account starts with {data.freeCredits} free. Credits don’t expire.</Body1>
+              <Body1>
+                {data.free.left} free and {data.bought} bought. Free ones are used first.
+              </Body1>
+              <Body1 className={styles.muted}>
+                You get {data.free.perDay} free credits a day, on up to {data.free.daysPerMonth} days each month.
+                {data.free.left === 0 && ` Your next free credits arrive ${formatDateTime(data.free.resetsAt)}.`} Bought credits don’t expire.
+              </Body1>
             </Card>
             <SectionTitle icon={<SparkleRegular />} title="Get more credits" />
             <div className={styles.packs}>
