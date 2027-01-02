@@ -18,12 +18,16 @@
 
 .bar {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   padding-block: 22px;
   border-bottom: 1px solid var(--colorNeutralStroke2);
 }
 
 .bar > a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-weight: 600;
   text-decoration: none;
 }

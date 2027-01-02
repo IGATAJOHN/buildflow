@@ -35,6 +35,7 @@ import { useThemeMode } from '../app/ThemeModeProvider';
 import { railTheme } from '../app/theme';
 import { initials } from '../lib/format';
 import { lastSiteId } from './activeSite';
+import { Logo } from './Logo';
 import { PageLoading } from './PageLoading';
 
 const useStyles = makeStyles({
@@ -52,16 +53,6 @@ const useStyles = makeStyles({
     boxShadow: tokens.shadow2,
   },
   brand: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS, cursor: 'pointer' },
-  logo: {
-    display: 'grid',
-    placeItems: 'center',
-    width: '30px',
-    height: '30px',
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorBrandBackground,
-    color: tokens.colorNeutralForegroundOnBrand,
-    fontWeight: tokens.fontWeightBold,
-  },
   headerActions: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
   shell: { display: 'flex', flex: 1, minHeight: 0 },
   rail: {
@@ -137,7 +128,7 @@ export function AppShell() {
       <header className={styles.header}>
         <div className={styles.brand} onClick={() => navigate('/sites')} role="link" aria-label="PageZuri home" tabIndex={0}
           onKeyDown={(e) => e.key === 'Enter' && navigate('/sites')}>
-          <span className={styles.logo} aria-hidden="true">P</span>
+          <Logo size={30} />
           <Subtitle1>PageZuri</Subtitle1>
         </div>
         <Toolbar className={styles.headerActions} aria-label="Account and display">

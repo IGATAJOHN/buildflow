@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { Logo } from '../../components/Logo';
 import { DETAILS, isDraft, isMissing } from './details';
 import css from './legal.module.css';
 
@@ -22,7 +23,10 @@ export function LegalPage({ title, intro, children }: { title: string; intro: Re
   return (
     <div className={css.page}>
       <header className={css.bar}>
-        <Link to="/">PageZuri</Link>
+        <Link to="/">
+          <Logo size={28} />
+          PageZuri
+        </Link>
         <nav aria-label="Legal">
           <Link to="/terms">Terms</Link>
           <Link to="/privacy">Privacy</Link>

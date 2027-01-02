@@ -66,18 +66,6 @@
   text-decoration: none;
 }
 
-.logo {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 7px;
-  background: var(--brand-primary);
-  color: #fff;
-  font-size: 16px;
-  font-weight: 700;
-}
-
 .nav {
   display: flex;
   gap: 28px;

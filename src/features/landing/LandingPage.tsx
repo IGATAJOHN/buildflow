@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/AuthProvider';
+import { Logo } from '../../components/Logo';
 import { PageLoading } from '../../components/PageLoading';
 import { readIdea, saveIdea } from '../../lib/idea';
 import { EXAMPLES, type Example } from './examples';
@@ -54,7 +55,7 @@ function Landing() {
     <div className={css.page}>
       <header className={css.header}>
         <Link to="/" className={css.brand}>
-          <span className={css.logo} aria-hidden="true">P</span>
+          <Logo />
           PageZuri
         </Link>
         <nav className={css.nav} aria-label="Main">
