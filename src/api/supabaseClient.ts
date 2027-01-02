@@ -102,7 +102,7 @@ function profileFromUser(user: {
     name: typeof user.user_metadata.name === 'string' ? user.user_metadata.name : user.email?.split('@')[0] ?? '',
     email: typeof pendingEmail === 'string' && pendingEmail !== user.email ? pendingEmail : user.email ?? '',
     emailVerified: Boolean(user.email_confirmed_at) && !(typeof pendingEmail === 'string' && pendingEmail !== user.email),
-    emailUpdates: typeof user.user_metadata.email_updates === 'boolean' ? user.user_metadata.email_updates : true,
+    emailUpdates: typeof user.user_metadata.email_updates === 'boolean' ? user.user_metadata.email_updates : false,
   };
 }
 
@@ -255,7 +255,7 @@ export const supabaseClient: ApiClient = {
     const { data, error } = await getSupabaseClient().auth.signUp({
       email: email.trim().toLowerCase(),
       password,
-      options: { data: { name: name.trim(), email_updates: true } },
+      options: { data: { name: name.trim(), email_updates: false } },
     });
     if (error) throw mapError(error);
     if (!data.user) throw new ApiError('INTERNAL_ERROR', 'The account could not be created.');

@@ -17,6 +17,8 @@ const GithubReturnPage = lazy(() => import('../features/github/GithubReturnPage'
 const PublicSitePage = lazy(() => import('../features/publishing/PublicSitePage').then((m) => ({ default: m.PublicSitePage })));
 const PublishPage = lazy(() => import('../features/publishing/PublishPage').then((m) => ({ default: m.PublishPage })));
 const SitesDashboardPage = lazy(() => import('../features/sites/SitesDashboardPage').then((m) => ({ default: m.SitesDashboardPage })));
+const TermsPage = lazy(() => import('../features/legal/TermsPage').then((m) => ({ default: m.TermsPage })));
+const PrivacyPage = lazy(() => import('../features/legal/PrivacyPage').then((m) => ({ default: m.PrivacyPage })));
 const NotFoundPage = lazy(() => import('./NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 
 /** Wraps each workspace page in the route-change transition, re-keyed per path. */
@@ -32,6 +34,8 @@ export function AppRoutes() {
         <Route index element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/create-account" element={<CreateAccountPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/s/:slug/:pagePath?" element={<PublicSitePage />} />
         <Route
           element={

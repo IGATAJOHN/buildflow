@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, Navigate, useNavigate } from 'react-router-dom';
 import {
   Button,
   Field,
@@ -19,7 +19,7 @@ import { PASSWORD_MIN, emailError, nameError, passwordError } from './validation
 
 const useStyles = makeStyles({
   form: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
-  footer: { textAlign: 'center', color: tokens.colorNeutralForeground3 },
+  footer: { textAlign: 'center', color: tokens.colorNeutralForeground3, '& a': { color: tokens.colorBrandForegroundLink } },
 });
 
 export function CreateAccountPage() {
@@ -108,6 +108,10 @@ export function CreateAccountPage() {
           Create my account
         </Button>
       </form>
+      <div className={styles.footer}>
+        By creating an account, you agree to our <RouterLink to="/terms">Terms</RouterLink> and confirm you’ve read our{' '}
+        <RouterLink to="/privacy">Privacy policy</RouterLink>.
+      </div>
       <div className={styles.footer}>
         Already have an account?{' '}
         <Link onClick={() => navigate('/login')}>Sign in</Link>

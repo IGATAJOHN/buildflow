@@ -138,7 +138,11 @@ function Landing() {
 
       <footer className={css.footer}>
         <span>© {new Date().getFullYear()} PageZuri</span>
-        <Link to="/login">Sign in</Link>
+        <nav className={css.nav} aria-label="Legal">
+          <Link to="/terms">Terms</Link>
+          <Link to="/privacy">Privacy</Link>
+          <Link to="/login">Sign in</Link>
+        </nav>
       </footer>
     </div>
   );
